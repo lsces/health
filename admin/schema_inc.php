@@ -84,8 +84,8 @@ $xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_gu
 // (which assumes exactly one row per day). See admin/upgrades/5.0.4.php for the same INSERT.
 $xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_guid`,`title`,`sort_order`,`role_id`,`type_href`,`template`) VALUES ('exercise','healthday','Exercise',9,3,'','')";
 // NOTE is the one item typed in by hand (a changed tablet, an illness), not imported: its own
-// 'notes' group/tab so it is the only group view_day.php offers add/edit on. Same INSERT in
-// admin/upgrades/5.0.6.php.
+// 'notes' group/tab so it is the only group view_day.php offers add/edit on. For an install that
+// already exists the same rows go in through liberty's Local Scheme (a site's own xref_schemes/health.php).
 $xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_guid`,`title`,`sort_order`,`role_id`,`type_href`,`template`) VALUES ('notes','healthday','Notes',10,3,'','')";
 
 // WT — weight (kg) + BMI as xkey/xkey_ext, body composition (body_fat/water/
