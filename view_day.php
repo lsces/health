@@ -90,6 +90,12 @@ $energy   = healthDaySummaryEnergy( $contentId );
 $steps    = healthDaySummarySteps( $contentId );
 $sleepSessions = healthDaySummarySleep( $contentId );
 
+// Notes: the one editable thing on this page. The Summary tab lists them with an edit icon and an add link
+// when the user may update; the Data tab's Notes group is the only group given allow_edit/allow_add.
+$gBitSmarty->assign( 'dayNotes',      $gContent->getNotes() );
+$gBitSmarty->assign( 'canEditNotes',  $gContent->hasUpdatePermission() );
+$gBitSmarty->assign( 'notesGroupKey', 'notes' );
+
 $gBitSmarty->assign( 'gContent',    $gContent );
 $gBitSmarty->assign( 'gXrefInfo',   $gContent->mXrefInfo );
 $gBitSmarty->assign( 'wtSummary',   healthDaySummaryWT( $contentId ) );

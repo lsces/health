@@ -255,7 +255,23 @@ class HealthDay extends LibertyContent {
 		$steps     = healthDaySummarySteps( $contentId );
 		$stepsLine = healthFormatStepsLineCompact( $steps );
 
-		if( !$wt && !$bp && !$hasRaisedHr && !$stepsLine ) {
+		// Notes (the one thing typed in by hand): a day with a note renders its tile even with no
+		// readings at all - the note is the reason to look - and the note lines go last, one per note.
+		// Each note is "<heading>: <full text>", the text in its own span: calendar's month view hides
+		// `.calitem-detail` (calendar/styles/plain.css), so a month cell shows just the heading (the tile
+		// is one link to view_day.php) while day, week and weeklist show everything. No heading shows as "Note".
+		$noteLines = [];
+		foreach( ( new static( null, $contentId ) )->getNotes() as $note ) {
+			if( $note['heading'] === '' && $note['note'] === '' ) {
+				continue;
+			}
+			$heading = $note['heading'] !== '' ? $note['heading'] : KernelTools::tra( 'Note' );
+			$detail  = $note['note'] !== '' ? ': '.preg_replace( '/\s+/', ' ', $note['note'] ) : '';
+			$noteLines[] = '<em class="calhealthnote"><span class="calitem-heading">'.htmlspecialchars( $heading ).'</span>'
+				.( $detail !== '' ? '<span class="calitem-detail">'.htmlspecialchars( $detail ).'</span>' : '' ).'</em>';
+		}
+
+		if( !$wt && !$bp && !$hasRaisedHr && !$stepsLine && !$noteLines ) {
 			return '';
 		}
 
@@ -270,13 +286,16 @@ class HealthDay extends LibertyContent {
 		// line count/layout instead of shorter tiles on BP-free days. Only a
 		// completely empty day (no WT/BP/RAISEDHR at all) skips the tile
 		// entirely, per the early return above.
-		$lines[] = $bp
-			? healthFormatBPLine(
-				$bp['systolic']['min'], $bp['systolic']['max'],
-				$bp['diastolic']['min'], $bp['diastolic']['max'],
-				$bp['pulse']['min'] ?? null, $bp['pulse']['max'] ?? null
-			)
-			: KernelTools::tra( 'No BP records' );
+		// (A note-only day has no readings to keep the layout for, so it shows just its notes.)
+		if( $wt || $bp || $hasRaisedHr || $stepsLine ) {
+			$lines[] = $bp
+				? healthFormatBPLine(
+					$bp['systolic']['min'], $bp['systolic']['max'],
+					$bp['diastolic']['min'], $bp['diastolic']['max'],
+					$bp['pulse']['min'] ?? null, $bp['pulse']['max'] ?? null
+				)
+				: KernelTools::tra( 'No BP records' );
+		}
 
 		if( $hasRaisedHr ) {
 			$lines[] = sprintf( '%d–%d bpm', $raisedHr['hr_min'], $raisedHr['hr_max'] );
@@ -287,6 +306,9 @@ class HealthDay extends LibertyContent {
 		}
 
 		$body = implode( '<br/>', array_map( 'htmlspecialchars', $lines ) );
+		foreach( $noteLines as $noteLine ) {
+			$body .= ( $body !== '' ? '<br/>' : '' ).$noteLine;
+		}
 		$url  = htmlspecialchars( $pHash['display_url'] ?? '#' );
 		return "<div class=\"calhealthday\"><a href=\"$url\">$body</a></div>";
 	}
@@ -310,6 +332,43 @@ class HealthDay extends LibertyContent {
 
 	public function getDisplayUrl(): string {
 		return static::getDisplayUrlFromHash( $this->mInfo );
+	}
+
+	/**
+	 * Where liberty's generic add/edit xref pages (add_xref.php, edit_xref.php) send the user after
+	 * Save or Cancel: back to the day. The inherited default is `<package>/edit.php`, which health
+	 * does not have (a day is never edited as a whole - only its NOTE rows are).
+	 */
+	public function getEditUrl( $pContentId = null, $pMixed = null ) {
+		$contentId = static::verifyId( $pContentId ) ? $pContentId : $this->mContentId;
+		return HEALTH_PKG_URL.'view_day.php?content_id='.(int)$contentId;
+	}
+
+	/**
+	 * This day's current NOTE rows (single-day notes, the only editable item in this package),
+	 * oldest first. Archived rows (past end_date) and rows the user's role cannot see are left out,
+	 * the same visibility the Data tab applies.
+	 *
+	 * @return array<int,array{xref_id:int,heading:string,note:string}>
+	 */
+	public function getNotes(): array {
+		$visible = $this->getVisibleXrefSql( 'x' );
+		$rows = $this->mDb->getAll(
+			"SELECT x.`xref_id`, x.`xkey_ext`, x.`data` FROM `".BIT_DB_PREFIX."liberty_xref` x
+			 WHERE x.`content_id` = ? AND x.`item` = 'NOTE' AND ( x.`end_date` IS NULL OR x.`end_date` > ? )
+			 ".$visible['where_sql']."
+			 ORDER BY x.`xorder`, x.`xref_id`",
+			array_merge( [ $this->mContentId, time() ], $visible['bind_vars'] )
+		) ?: [];
+		$notes = [];
+		foreach( $rows as $row ) {
+			$notes[] = [
+				'xref_id' => (int)$row['xref_id'],
+				'heading' => trim( (string)$row['xkey_ext'] ),
+				'note'    => trim( (string)$row['data'] ),
+			];
+		}
+		return $notes;
 	}
 
 	/**
@@ -340,6 +399,7 @@ class HealthDay extends LibertyContent {
 			'RAISEDHR'  => [ 'Mins >=90bpm',      'Mins >=100bpm',   'Mins >=130bpm', 'Day Detail' ],
 			'EXERCISE'  => [ 'Type',              'Duration (mins)', 'Detail' ],
 			'OXIDESAT'  => [ 'Mins <90%',         'Mins <85%',       'Mins <80%', 'Session Detail' ],
+			'NOTE'      => [ '',                  'Category',        'Note' ],
 		];
 	}
 }
