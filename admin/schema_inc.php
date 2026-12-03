@@ -83,6 +83,10 @@ $xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_gu
 // count" reasoning as PULSE/RESP/STEMP/HRV above) - own dedicated group/tab, not 'general'
 // (which assumes exactly one row per day). See admin/upgrades/5.0.4.php for the same INSERT.
 $xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_guid`,`title`,`sort_order`,`role_id`,`type_href`,`template`) VALUES ('exercise','healthday','Exercise',9,3,'','')";
+// NOTE is the one item typed in by hand (a changed tablet, an illness), not imported: its own
+// 'notes' group/tab so it is the only group view_day.php offers add/edit on. Same INSERT in
+// admin/upgrades/5.0.6.php.
+$xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_guid`,`title`,`sort_order`,`role_id`,`type_href`,`template`) VALUES ('notes','healthday','Notes',10,3,'','')";
 
 // WT — weight (kg) + BMI as xkey/xkey_ext, body composition (body_fat/water/
 // muscle/bones) as detail json. 'key-json-text' folds xkey/xkey_ext and the
@@ -184,5 +188,10 @@ $xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,
 // EXERCISE/OXI), not per day. 'key-json-text', see WT above. See
 // ImportOxiDesat.php for the full reduction design.
 $xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('OXIDESAT','healthday','general','SpO2 Desaturation',-1,14,3,'','key-json-text','[\"mins_below_90\",\"mins_below_85\",\"mins_80\",\"low_value\",\"low_time\",\"sample_count\",\"coverage_mins\",\"session_mins\",\"spo2_avg\",\"spo2_min\",\"spo2_max\"]')";
+
+// NOTE — a single-day note typed in by hand (the one editable item in this package; everything
+// else is imported and read-only, multiple=-1). multiple=1: any number of notes per day. xkey_ext
+// is a free-format category/heading (optional, up to 250 characters), data the note text. 'note' template: templates/xref/healthday/{edit_note_fields,view_note_item}.tpl.
+$xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('NOTE','healthday','notes','Note',1,15,3,'','note',NULL)";
 
 $gBitInstaller->registerSchemaDefault( HEALTH_PKG_NAME, array_merge( $xrefTypes, $xrefItems ) );

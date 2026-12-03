@@ -46,18 +46,39 @@
 						{if $stepsLine}
 							<tr><td>{tr}Steps{/tr}</td><td>{$stepsLine|escape}</td></tr>
 						{/if}
-						{if !$wtSummary && !$bpCount && $hrMin === null && $hrAvg === null && !$energyLine && !$sleepLine && !$hrvLine && !$stepsLine}
+						{if !$wtSummary && !$bpCount && $hrMin === null && $hrAvg === null && !$energyLine && !$sleepLine && !$hrvLine && !$stepsLine && !$dayNotes}
 							<tr><td colspan="2">{tr}Nothing to summarise for this day yet.{/tr}</td></tr>
 						{/if}
+						{foreach $dayNotes as $note}
+							<tr>
+								<td>{tr}Note{/tr}{if $note.heading}: {$note.heading|escape}{/if}</td>
+								<td>
+									{$note.note|escape|nl2br}
+									{if $canEditNotes}
+										<span class="actionicon">
+											{smartlink ititle="Edit" ipackage="liberty" ifile="edit_xref.php" biticon="edit" content_id=$gContent->mContentId xref_id=$note.xref_id}
+										</span>
+									{/if}
+								</td>
+							</tr>
+						{/foreach}
 					</tbody>
 				</table>
+				{if $canEditNotes}
+					<p>{smartlink ititle="Add note" ipackage="liberty" ifile="add_xref.php" biticon="list-add" content_id=$gContent->mContentId group=10}</p>
+				{/if}
 			{/jstab}
 
 			{jstab title="Data"}
 				{if $gXrefInfo && $gXrefInfo->mGroups}
 					{jstabs}
 						{foreach $gXrefInfo->mGroups as $group}
-							{include file=$gContent->getXrefListTemplate($group->mTemplate) xrefGroup=$group allow_edit=false allow_add=false}
+							{* Only the Notes group is editable: everything else is imported (multiple=-1, read-only). *}
+							{if $group->mXGroup eq $notesGroupKey}
+								{include file=$gContent->getXrefListTemplate($group->mTemplate) xrefGroup=$group allow_edit=true allow_add=true}
+							{else}
+								{include file=$gContent->getXrefListTemplate($group->mTemplate) xrefGroup=$group allow_edit=false allow_add=false}
+							{/if}
 						{/foreach}
 					{/jstabs}
 				{else}
