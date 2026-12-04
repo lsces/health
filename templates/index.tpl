@@ -24,7 +24,7 @@
 							</form>
 						</li>
 						<li class="bitnav-gap"><button type="submit" form="healthGoToDayForm">{tr}Day{/tr}</button></li>
-						<li class="bitnav-gap"><a id="healthCalendarLink" href="{$smarty.const.CALENDAR_PKG_URL}package_page.php?pkg=health{if $dateNotFound}&amp;todate={$dateNotFound|escape}{/if}">{tr}Calendar{/tr}</a></li>
+						<li class="bitnav-gap"><a id="healthCalendarLink" href="{$smarty.const.CALENDAR_PKG_URL}package_page.php?pkg=health&amp;reset=1{if $dateNotFound}&amp;todate={$dateNotFound|escape}{/if}">{tr}Calendar{/tr}</a></li>
 					</ul>
 
 					<ul class="pagination">
