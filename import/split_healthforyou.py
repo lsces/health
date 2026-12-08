@@ -12,13 +12,13 @@ block per section: a bare title line (all caps), a header line
 until the next blank line.
 
 Output goes to a sibling dir under BASE named after the export's own "To"
-date (the end of the selected range), e.g. healthforyou_lester_20260822/
-weight.csv - matching Samsung Health's health_lester_<date>/ naming
+date (the end of the selected range), e.g. healthforyou_20260822/
+weight.csv - matching Samsung Health's health_<date>/ naming
 convention. Re-run any time a new dated export lands; each export's own
 To-date keeps outputs from separate exports apart.
 
-New section titles showing up in a future export (Lester selected extra
-categories, or Samsung/HealthForYou add a new metric type) need adding to
+New section titles showing up in a future export (extra
+categories were selected, or Samsung/HealthForYou add a new metric type) need adding to
 SECTION_FILES below - unrecognised section titles are skipped with a warning
 rather than silently dropped.
 
@@ -32,7 +32,9 @@ import os
 import re
 import sys
 
-BASE = "/home/lester/Personal/Health/HealthForYouApp"
+from import_env import folder
+
+BASE = str(folder("HEALTH_HFY_DIR"))
 
 SECTION_FILES = {
     "PULSE OXIMETER": "pulse_oximeter.csv",
@@ -61,7 +63,7 @@ def split_file(path):
         print(f"skip {os.path.basename(path)}: no 'To;<date>' line found", file=sys.stderr)
         return
 
-    outdir = os.path.join(BASE, f"healthforyou_lester_{to_date}")
+    outdir = os.path.join(BASE, f"healthforyou_{to_date}")
     os.makedirs(outdir, exist_ok=True)
 
     i = 0

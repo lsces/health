@@ -9,7 +9,7 @@
  * (a per-~1-minute-slice detail array `{spo2, spo2_max, spo2_min,
  * start_time, end_time}` covering the whole tracked window) that
  * ImportOxiSamsung.php never opens, and reduces it to "how long was spent
- * below 90/85/80%" — the shape Lester actually wants to compare against
+ * below 90/85/80%" — the shape wanted to compare against
  * subjectively bad nights, the same way RAISEDHR answers "how long was HR
  * raised" rather than just a session average. See ImportRaisedHR.php for
  * the sibling design this one is modeled on.

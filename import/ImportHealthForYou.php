@@ -5,8 +5,8 @@
  * logic as split_healthforyou.py) and feeds each straight into the existing
  * per-section importers (ImportWT.php/ImportBP.php/ImportOxi.php/ImportTemp.php),
  * without a human-run split step. Lets the "Upload HealthForYou export" admin
- * page work from any of the three machines (srv9/srv10/desktop), unlike
- * split_healthforyou.py which only runs on desktop.
+ * page work on any server, unlike
+ * split_healthforyou.py which needs a local copy of the exports.
  *
  * Also appends each section's rows onto the durable per-year archive CSV
  * under HEALTH_IMPORT_PATH.'history/<year>/healthforyou_<section>.csv' — the
@@ -15,7 +15,7 @@
  * first time a row lands in it. This is a separate concern from the DB
  * import's own (content_id, item, start_date) dedup: it keeps the raw
  * historical CSV trail complete on whichever machine the upload happened on,
- * so a machine that never sees the desktop-side Python split still ends up
+ * so a machine that never sees the Python split still ends up
  * with the same archive.
  *
  * Samsung Health's own combined export is NOT handled here — its section

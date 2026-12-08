@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Re-split the health_lester_*/food_lester_* folders (produced by split_health.sh)
+Re-split the health_*/food_* folders (produced by split_health.sh)
 into per-year archives, keyed by each row's start_time (the actual event date,
 not create_time which is just when the record was saved to the app).
 
 Read-only on its inputs - only ever writes to new "<dir>_by_year" output trees,
-never touches health_lester_*/food_lester_* or the raw samsunghealth_lester_*
+never touches health_*/food_* or the raw samsunghealth_*
 archives.
 
 CSV rows go straight into <type>.csv under the matching year (no export-date
@@ -31,12 +31,14 @@ import shutil
 import sys
 from pathlib import Path
 
-BASE = Path("/home/lester/Personal/Health/Samsung Health")
+from import_env import folder
+
+BASE = folder("HEALTH_SAMSUNG_DIR")
 
 TYPE_SUFFIX_RE = re.compile(r"^(.*)\.\d+\.csv$")
 
-# Confirmed real phone-acquisition date (see health/CLAUDE.md's HealthForYou 2024 backfill
-# entry) - anything dated earlier is device-setup placeholder noise, not real data (e.g. the
+# Confirmed real phone-acquisition date -
+# anything dated earlier is device-setup placeholder noise, not real data (e.g. the
 # 4 blood_pressure rows that used to land in a spurious "2023" year folder here). Dropped
 # entirely at split time rather than filtered later, so the archive output stays as clean as
 # HealthForYou's own split already is - HFY's export never had this problem since its own
@@ -153,7 +155,7 @@ def process_dir(src_dir: Path):
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
     for kind in ("health", "food"):
-        for src in sorted(BASE.glob(f"{kind}_lester_*")):
+        for src in sorted(BASE.glob(f"{kind}_*")):
             if src.name.endswith("_by_year"):
                 continue
             if only and only not in src.name:

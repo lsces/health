@@ -19,8 +19,8 @@
  * everything gets processed - a full reload arrived at through the same
  * path rather than a separate one) and a routine small monthly incremental
  * (almost everything already present, only a thin new slice actually
- * touches the database) - see health/CLAUDE.md's 2026-08-27 entry for the
- * design discussion. The existing manual scripts are left untouched
+ * touches the database).
+ * The existing manual scripts are left untouched
  * alongside this as a documented fallback, not replaced.
  *
  * Three additive layers, per CSV type present in the upload:
@@ -69,8 +69,8 @@ const HEALTH_SAMSUNG_EARLIEST = '2024-06-29'; // confirmed phone-acquisition dat
  * Fast-bypass buffer (days) behind the last import's newest row-date. A row older than that
  * cutoff is treated as already-imported and skipped before the expensive per-year exact-line
  * dedup even runs - see samsungLastImportDateFile()'s docblock for the full rationale. Samsung's
- * export is never backfilled/edited once a row's date is this far in the past, confirmed with
- * Lester 2026-08-31 - the buffer exists purely for day-boundary/timezone slack, not real risk of
+ * export is never backfilled/edited once a row's date is this far in the past, so
+ * the buffer exists purely for day-boundary/timezone slack, not real risk of
  * a genuinely-new old row being missed.
  */
 const HEALTH_SAMSUNG_BYPASS_BUFFER_DAYS = 2;
@@ -116,13 +116,10 @@ const HEALTH_SAMSUNG_FOOD_TYPES = [
 /** GPS-trace blob filename fragments, exercise type only - see this file's own docblock. */
 const HEALTH_SAMSUNG_GPS_MARKERS = [ 'location_data.json', 'location_data_internal.json' ];
 
-/** Default for the 'health_tracking_path' admin setting - the folder GPS traces are archived into. */
-const HEALTH_SAMSUNG_TRACKING_DEFAULT = '/media3/Maps/_tracking';
-
-/** Folder GPS traces are archived into, with a trailing slash - the per-site Health setting, else the default. */
+/** Folder GPS traces are archived into, with a trailing slash: the Health setting, a folder inside the site's storage (default health/tracking). */
 function samsungTrackingPath(): string {
 	global $gBitSystem;
-	return rtrim( (string)$gBitSystem->getConfig( 'health_tracking_path', HEALTH_SAMSUNG_TRACKING_DEFAULT ) ?: HEALTH_SAMSUNG_TRACKING_DEFAULT, '/' ).'/';
+	return STORAGE_PKG_PATH.( trim( (string)$gBitSystem->getConfig( 'health_tracking_path', '' ), '/' ) ?: 'health/tracking' ).'/';
 }
 
 /**

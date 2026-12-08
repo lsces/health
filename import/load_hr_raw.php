@@ -12,7 +12,7 @@
  * background tracker.heart_rate data at all) - that's not an error, just
  * fewer rows from that pass. Incremental: safe to re-run, START_TIME's own
  * PRIMARY KEY does the dedup work, no wipe. A full-history run in one pass
- * proved too slow (see health/CLAUDE.md) - ?year=YYYY runs one year's chunk
+ * proved too slow - ?year=YYYY runs one year's chunk
  * at a time instead, same idempotent importer either way.
  *
  * @package health
@@ -30,7 +30,7 @@ require_once __DIR__.'/ImportHRRaw.php';
 set_time_limit( 0 );
 
 // Optional ?year=YYYY to stage a single year's chunk from storage/health/history/YYYY/
-// instead of the flat storage/health/ - see health/CLAUDE.md's staged-import entries for why
+// instead of the flat storage/health/
 // (the full-history run in one pass was too slow; re-running a year at a time against this
 // incremental, PK-deduped importer is safe and idempotent either way).
 $importDir = HEALTH_IMPORT_PATH;
@@ -48,7 +48,7 @@ if( !$pulseCsv && !$exerciseCsv ) {
 		'errors' => [ 'Neither source found in '.$importDir ] ];
 } else {
 	// A year genuinely missing one source (e.g. 2024 has no background tracker.heart_rate
-	// data at all - see health/CLAUDE.md) is expected, not an error; healthImportHRRaw*()'s
+	// data at all) is expected, not an error; healthImportHRRaw*()'s
 	// own is_readable() check on an empty path just yields a clean 0-rows-processed result.
 	$result = healthImportHRRaw( $pulseCsv ?? '', $pulseJsons, $exerciseCsv ?? '', $exerciseJsons );
 }

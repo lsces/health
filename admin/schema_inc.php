@@ -14,8 +14,8 @@
 // item, added in package version 5.0.2 (see admin/upgrades/5.0.2.php for the full
 // design rationale). Deliberately NOT registered here yet — a fresh install needs
 // it too, but adding it before every live site has actually run the 5.0.2 upgrade
-// breaks the installer's own upgrade detection for this package; see kernel/
-// CLAUDE.md's 2026-08-23 entry for the framework-level why. Add it back here once
+// breaks the installer's own upgrade detection for this package.
+// Add it back here once
 // every site is confirmed at 5.0.2.
 
 global $gBitInstaller;

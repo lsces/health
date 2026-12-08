@@ -1,8 +1,6 @@
 # Health Package — Reference Manual
 
-How the package actually works today. For the history of *why* — decisions, bugs found, wrong
-turns, live-test numbers — see `CLAUDE.md`'s dated session log instead; this file only tracks
-current behaviour. Companion package: `food/CLAUDE.md`/`food/MANUAL.md` — same Samsung Health
+How the package actually works today. This file only tracks current behaviour. Companion package: `food/MANUAL.md` — same Samsung Health
 export, same liberty_xref-based approach, read there for the pattern this package followed.
 
 ## Data sources
@@ -129,8 +127,8 @@ per type:
    independent delta-CSV builds for the same source rows. Any new importer that also needs
    `exercise`'s CSV should plug in at this same point, not register in the simple table.
 
-   GPS traces from exercise sessions are also copied to `/home/media1/Maps/_tracking/<year>/` as
-   part of this same pass, for `mapper`'s own future use (see `mapper.md`) — health's side of that
+   GPS traces from exercise sessions are also copied to `<year>/` in the Tracking folder (Administration > Health, a folder inside the site's storage),
+   part of this same pass, for `mapper`'s own future use  — health's side of that
    is complete, display is mapper's job.
 
    **Fast bypass**: since Samsung's export is a full history dump every time, the per-year

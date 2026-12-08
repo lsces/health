@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 One-off backfill: copy GPS-trace blobs (exercise/*.location_data*.json) from
-the full historical Samsung export into /home/media1/Maps/_tracking/<year>/
+the full historical Samsung export into $HEALTH_TRACKING_DIR/<year>/
 - the same additive, skip-existing copy ImportSamsung.php's own
 samsungArchiveBlob() does for every new upload going forward, but this
 export predates that mechanism (its CSV/DB data was staged via the older
@@ -22,9 +22,11 @@ import shutil
 import sys
 from pathlib import Path
 
+from import_env import folder
+
 EXERCISE_CSV_RE = re.compile(r"^com\.samsung\.shealth\.exercise\.\d+\.csv$")
 
-TRACKING_PATH = Path("/home/media1/Maps/_tracking")
+TRACKING_PATH = folder("HEALTH_TRACKING_DIR")
 PHONE_ACQUIRED = "2024-06-29"
 GPS_MARKERS = ("location_data.json", "location_data_internal.json")
 

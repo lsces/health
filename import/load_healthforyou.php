@@ -6,8 +6,8 @@
  * storage/health/ + load_wt.php/load_bp.php/load_oxi.php/load_temp.php
  * workflow with one upload button — parses the combined export directly
  * (see ImportHealthForYou.php's section scan) and dispatches each section to
- * its existing importer. Works from any of the three machines (srv9/srv10/
- * desktop), unlike the Python split script which only runs on desktop.
+ * its existing importer. Works on any server,
+ * unlike the Python split script, which needs a local copy of the exports.
  *
  * The raw uploaded file is kept in HEALTH_IMPORT_PATH.'archive/' under its own
  * original name (sanitized, not a fixed generic filename) — so successive

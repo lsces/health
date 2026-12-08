@@ -50,8 +50,7 @@ function healthParseHealthForYouCsv( string $pFile ): array {
 /**
  * Combine a HealthForYou 'dd/mm/yyyy' date and 'hh:mm am/pm' time into a real
  * UTC unix timestamp, resolving the wall-clock reading against the Europe/London
- * zone (source has no embedded UTC offset at all, unlike Samsung's own CSVs —
- * see health/CLAUDE.md's 2026-08-22 entry on the same BST/GMT issue elsewhere).
+ * zone (source has no embedded UTC offset at all, unlike Samsung's own CSVs).
  *
  * @param  string $pDate  'dd/mm/yyyy'
  * @param  string $pTime  'hh:mm am'/'hh:mm pm'

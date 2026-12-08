@@ -7,10 +7,14 @@
  * @package health
  */
 
-$trackingDefault = '/media3/Maps/_tracking';
+// a folder inside the site's storage, never a filesystem path - put a link there for data kept elsewhere
+$trackingDefault = 'health/tracking';
 
 if( !empty( $_REQUEST['save'] ) && $gBitSystem->isPackageActive( 'health' ) ) {
-	$posted = is_string( $_REQUEST['health_tracking_path'] ?? null ) ? rtrim( trim( $_REQUEST['health_tracking_path'] ), '/' ) : '';
+	$posted = is_string( $_REQUEST['health_tracking_path'] ?? null ) ? trim( trim( $_REQUEST['health_tracking_path'] ), '/' ) : '';
+	if( array_intersect( explode( '/', $posted ), [ '.', '..' ] ) ) {
+		$posted = '';
+	}
 	$gBitSystem->storeConfig( 'health_tracking_path', ( $posted !== '' && $posted !== $trackingDefault ) ? $posted : '', HEALTH_PKG_NAME );
 }
 

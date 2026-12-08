@@ -51,8 +51,8 @@ $dayRange = $gBitDb->getRow(
 
 $itemSummary = healthIndexItemSummary();
 
-// Item→section classification, per each importer's own docblock (see
-// health/CLAUDE.md's build history) — not derived from the DB, since
+// Item→section classification, per each importer's own docblock —
+// not derived from the DB, since
 // nothing stores "which app this item came from" at the item level. BP/OXI
 // split into their own cuff/watch rows via healthIndexSourceSplit() and
 // land directly in the section matching each bucket's real source, rather

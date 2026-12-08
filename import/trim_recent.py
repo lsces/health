@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Trim a raw samsunghealth_lester_<date>/ export down to just the last N days,
+Trim a raw samsunghealth_<date>/ export down to just the last N days,
 keeping the same combined flat layout (CSVs + files/ + jsons/) rather than
 splitting into food_*/health_* - this is meant to feed the still-unbuilt
 Samsung single-pass importer (mirrors the HealthForYou upload button's own
@@ -20,7 +20,9 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-BASE = Path("/home/lester/Personal/Health/Samsung Health")
+from import_env import folder
+
+BASE = folder("HEALTH_SAMSUNG_DIR")
 
 MISC_TYPES = {
     "com.samsung.health.device_profile", "com.samsung.health.user_profile",

@@ -1,7 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
-BASE="/home/lester/Personal/Health/Samsung Health"
+ENV_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/health-import.env"
+[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+BASE="${HEALTH_SAMSUNG_DIR:?set HEALTH_SAMSUNG_DIR, or add it to $ENV_FILE}"
 
 FOOD_TYPES="com.samsung.health.food_info com.samsung.health.food_intake com.samsung.health.nutrition com.samsung.health.water_intake com.samsung.shealth.food_favorite com.samsung.shealth.food_frequent com.samsung.shealth.food_goal"
 
@@ -13,12 +15,12 @@ is_in() {
   return 1
 }
 
-for archive in "$BASE"/samsunghealth_lester_*; do
+for archive in "$BASE"/samsunghealth_*; do
   [ -d "$archive" ] || continue
   archname=$(basename "$archive")
-  suffix=${archname#samsunghealth_lester_}
-  fooddir="$BASE/food_lester_$suffix"
-  healthdir="$BASE/health_lester_$suffix"
+  suffix=${archname#samsunghealth_}
+  fooddir="$BASE/food_$suffix"
+  healthdir="$BASE/health_$suffix"
   mkdir -p "$fooddir" "$healthdir"
 
   food_n=0; health_n=0; misc_n=0

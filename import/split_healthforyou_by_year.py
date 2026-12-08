@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Split a healthforyou_lester_<date>/ folder (produced by split_healthforyou.py)
+Split a healthforyou_<date>/ folder (produced by split_healthforyou.py)
 by year, using each row's Date column (always column 0, DD/MM/YYYY) - the
 HealthForYou equivalent of split_by_year.py for Samsung Health.
 
@@ -18,7 +18,9 @@ import shutil
 import sys
 from pathlib import Path
 
-BASE = Path("/home/lester/Personal/Health/HealthForYouApp")
+from import_env import folder
+
+BASE = folder("HEALTH_HFY_DIR")
 
 SECTION_FILES = ["weight.csv", "blood_pressure.csv", "pulse_oximeter.csv", "temperature.csv"]
 
@@ -71,7 +73,7 @@ def process_dir(src_dir: Path):
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
-    for src in sorted(BASE.glob("healthforyou_lester_*")):
+    for src in sorted(BASE.glob("healthforyou_*")):
         if src.name.endswith("_by_year") or not src.is_dir():
             continue
         if only and only not in src.name:

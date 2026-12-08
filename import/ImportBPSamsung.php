@@ -44,7 +44,7 @@
  * conversion — start_time needs no conversion at all). Applying
  * Europe/London here (the original design, live 2026-08-22–2026-08-27)
  * double-subtracted the BST hour and silently broke this file's own dedupe
- * against HealthForYou — see health/CLAUDE.md's 2026-08-27 entry.
+ * against HealthForYou.
  *
  * **Audited every other Samsung importer for the same pattern 2026-08-27**:
  * ImportSleep.php and ImportOxiSamsung.php parsed a raw CSV `start_time` the
