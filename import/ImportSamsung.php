@@ -454,9 +454,15 @@ function healthImportSamsung( array $pFileHash ): array {
 
 		foreach( $byYear as $year => $delta ) {
 			$tmp = samsungWriteDeltaCsv( $type, $delta['header'], $delta['rows'] );
-			$r = $needsJsons
-				? $fn( $tmp, HEALTH_IMPORT_PATH."history/$year/jsons/$type/" )
-				: $fn( $tmp );
+			if( $type === 'com.samsung.shealth.sleep' ) {
+				// Nights Samsung left unscored are kept from the stage rows archived earlier in this run.
+				$stageCsv = HEALTH_IMPORT_PATH."history/$year/com.samsung.health.sleep_stage.csv";
+				$r = $fn( $tmp, is_readable( $stageCsv ) ? $stageCsv : null );
+			} else {
+				$r = $needsJsons
+					? $fn( $tmp, HEALTH_IMPORT_PATH."history/$year/jsons/$type/" )
+					: $fn( $tmp );
+			}
 			unlink( $tmp );
 			$result['types']["$type ($year)"] = $r;
 		}
