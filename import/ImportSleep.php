@@ -42,10 +42,11 @@
  * `com.samsung.health.sleep_stage.<date>.csv` is present, such a session is stored
  * with an empty `xkey`, `xkey_ext`=bed to wake in minutes, awake time included (the figure
  * Samsung gives as `sleep_duration` on every scored night checked: 495, 468, 514 and
- * 479 minutes; the stages can end short of the session, so they are the fallback) and `data` = `{efficiency, scored:false, awake_min, light_min,
+ * 479 minutes; the stages can end short of the session, so they are the fallback) and `data` = `{efficiency, scored:false (unscored only), awake_min, light_min,
  * deep_min, rem_min}`. Without the stage file an unscored session is still
  * skipped with an error, as before. If a later export scores the same session, the
- * unscored row is updated in place; a scored row is never overwritten. Oxygen
+ * unscored row is updated in place; a scored row keeps its score and duration, and only gains the stage minutes
+ * (added 2026-12-15 for every night with stage data) when it has none yet. Oxygen
  * (OXI/OXIDESAT) comes from a different Samsung file and never depended on this.
  *
  * @package health
@@ -120,8 +121,8 @@ function healthLoadSleepStages( ?string $pStageCsv ): array {
  * @param  int   $pTimestamp  Unix timestamp of the session start (UTC).
  * @param  ?float $pScore     null for an unscored session
  * @param  float $pDurationMinutes
- * @param  array $pDetail          ['efficiency'=>..] plus the stage minutes when unscored
- * @return string 'created', 'updated' (an unscored row got its score) or 'skipped' (already there).
+ * @param  array $pDetail          ['efficiency'=>..] plus the stage minutes when staged
+ * @return string 'created', 'updated' (an unscored row got its score, or a scored one its stage minutes) or 'skipped' (already there).
  */
 function healthStoreSleep( int $pContentId, int $pTimestamp, ?float $pScore, float $pDurationMinutes, array $pDetail ): string {
 	global $gBitDb;
@@ -131,7 +132,7 @@ function healthStoreSleep( int $pContentId, int $pTimestamp, ?float $pScore, flo
 		'edit'     => json_encode( $pDetail ),
 	];
 	$existing = $gBitDb->getRow(
-		"SELECT `xref_id`, `xkey` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = 'SLEEP' AND `start_date` = ?",
+		"SELECT `xref_id`, `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = 'SLEEP' AND `start_date` = ?",
 		[ $pContentId, $pTimestamp ]
 	);
 	if( !$existing ) {
@@ -139,6 +140,14 @@ function healthStoreSleep( int $pContentId, int $pTimestamp, ?float $pScore, flo
 	}
 	if( $pScore !== null && trim( (string)$existing['xkey'] ) === '' ) {
 		$hash = array_merge( $values, [ 'xref_id' => (int)$existing['xref_id'], 'content_id' => $pContentId, 'item' => 'SLEEP', 'start_date' => $pTimestamp ] );
+		$xref = new LibertyXref();
+		return $xref->store( $hash ) ? 'updated' : 'skipped';
+	}
+	// A scored night keeps its score and duration; it only gains stage minutes it did not have yet.
+	if( isset( $pDetail['awake_min'] ) && !str_contains( (string)$existing['data'], 'awake_min' ) ) {
+		$old  = json_decode( (string)$existing['data'], true ) ?: [];
+		$hash = [ 'xref_id' => (int)$existing['xref_id'], 'content_id' => $pContentId, 'item' => 'SLEEP', 'start_date' => $pTimestamp,
+			'xkey' => (string)$existing['xkey'], 'xkey_ext' => (string)$existing['xkey_ext'], 'edit' => json_encode( $old + $pDetail ) ];
 		$xref = new LibertyXref();
 		return $xref->store( $hash ) ? 'updated' : 'skipped';
 	}
@@ -202,7 +211,12 @@ function healthImportSleep( string $pCsvFile, ?string $pStageCsv = null ): array
 				}
 			} catch( \Exception $e ) {
 			}
-			$detail  += [ 'scored' => false ] + array_map( fn( $m ) => round( $m, 1 ), [
+			$detail += [ 'scored' => false ];
+		} else {
+			$staged = $stages[ $row['com.samsung.health.sleep.datauuid'] ?? '' ] ?? null;
+		}
+		if( $staged && $staged['total'] > 0 ) {
+			$detail += array_map( fn( $m ) => round( $m, 1 ), [
 				'awake_min' => $staged['awake'], 'light_min' => $staged['light'], 'deep_min' => $staged['deep'], 'rem_min' => $staged['rem'],
 			] );
 		}
