@@ -51,7 +51,7 @@ where noted. "Source" is which import pipeline populates it.
 |---|---|---|---|---|
 | `WT` | HealthForYou | `wt` | `key-json-text` | xkey=weight(kg), xkey_ext=BMI, data=body comp json |
 | `BP` | HealthForYou (cuff) + Samsung (cuff+watch-PPG) | `bp` | `key-json-text` | xkey=systolic, xkey_ext=diastolic, data=json `{pulse,map,source,comment,calibration_id}` — `source` is `cuff`/`watch` |
-| `OXI` | HealthForYou | `oxi` | `key-json-text` | xkey=SpO2 avg, xkey_ext=Pulse, data=json `{spo2_min,spo2_max}` |
+| `OXI` | HealthForYou, and Samsung (`tracker.oxygen_saturation`, the watch) | `oxi` | `key-json-text` | xkey=SpO2 avg, xkey_ext=Pulse, data=json `{spo2_min,spo2_max}` (HealthForYou) or `{source:watch, tag_id}` (Samsung) |
 | `TEMP` | HealthForYou | `general` | `value` | xkey=temperature(°C), xkey_ext=Mode, no data |
 | `PULSE` | Samsung (`tracker.heart_rate`) | `pulse` | `key-json-detail` | one row per half-hour clock slot (Europe/London-aligned); xkey=slot average, xkey_ext=low/high json, data=that slot's own minute bins |
 | `RESP` | Samsung | `resp` | `key-json-detail` | same half-hour-slot shape as PULSE |
@@ -64,6 +64,21 @@ where noted. "Source" is which import pipeline populates it.
 | `RAISEDHR` | derived, from `HEALTH_HR_RAW` (below) | `general` | `key-json-text` | one row/day; xkey/xkey_ext=mins≥90/100bpm, data=json split by exercise/background source + hr_min/hr_max |
 | `EXERCISE` | Samsung (`exercise`) | `exercise` | `key-json-detail` | one row per session; xkey=`healthExerciseTypeLabel()` text (Walk/Physio/Untagged — resolved at *import* time, the generic view template has no per-item value-lookup hook); xkey_ext=clock-span duration in minutes (`end_time-start_time`, deliberately not Samsung's own smoothed duration — see below); data=json `{type_code,duration_min,source_type,calorie,distance,mean_heart_rate,max_heart_rate,min_heart_rate,count,title}` |
 | `OXIDESAT` | derived, from `tracker.oxygen_saturation`'s own `binning` detail (same rows OXI reads) | `general` | `key-json-text` | one row per sleep *session* (own start_date, like SLEEP/EXERCISE); xkey/xkey_ext=mins spent below 90%/85% SpO2, data=json `{mins_80,low_value,low_time,sample_count,coverage_mins,session_mins,spo2_avg,spo2_min,spo2_max}` |
+
+**`OXI` rows from the watch are tracking *sessions*, and carry Samsung's `tag_id` as-is (Samsung does not
+document it).** Each row is one session with a start and end time (almost always overnight, a few in the
+daytime); `xkey` is the session's average SpO2, `xkey_ext` is 0 because the watch records no pulse for it, and the
+CSV's own minimum, maximum and coverage rate go into `OXIDESAT`. Two `tag_id` values appear in real data, and
+the pattern is observed, not confirmed by Samsung: `31301` is the session (by far the most numerous, never any
+pulse), `31000` always has a pulse and is a short reading started by hand. A day can hold watch rows and
+HealthForYou oximeter readings side by side.
+
+**The detail slices inside a session changed length.** Each session's `binning` file is an array of slices
+`{spo2, spo2_min, spo2_max, start_time, end_time}`. Sessions up to February 2026 have about one slice a minute (a
+night is 300+ slices); from March 2026 on the watch writes one slice about every ten minutes (a night is 30-50).
+`OXIDESAT` adds a whole slice's span to a threshold total when that slice's minimum is below the threshold, so
+before the change it is a close figure and after it a coarse upper bound in ten-minute steps. Do not compare
+`OXIDESAT` minutes across that change.
 
 **`EXERCISE.xkey_ext` is deliberately the raw, sometimes-wrong clock-span, not Samsung's own
 `duration` field.** Confirmed against real data: ~32% of sessions have a clock-span disagreeing
