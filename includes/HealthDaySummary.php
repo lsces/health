@@ -21,6 +21,9 @@ use Bitweaver\Liberty\LibertyContent;
 // to already exist.
 defined( 'HEALTHDAY_CONTENT_TYPE_GUID' ) || define( 'HEALTHDAY_CONTENT_TYPE_GUID', 'healthday' );
 
+// Fewest 1-minute pulse readings a day needs before healthDayExerciseEstimate() will estimate from it.
+defined( 'HEALTH_EXERCISE_ESTIMATE_MIN_MINUTES' ) || define( 'HEALTH_EXERCISE_ESTIMATE_MIN_MINUTES', 1000 );
+
 
 /**
  * WT day-summary: the lowest AM (before noon, Europe/London local) weight
@@ -461,7 +464,8 @@ function healthFormatExerciseLine( array $pDetail, bool $pEstimate = false ): ?s
  * counts; against the 104 days where both exist this agreed to within about
  * 2.6 minutes on average and about 1 bpm on the heart rate, so it is an
  * estimate, used only where Samsung's own figure is missing. Null when the
- * day has too few pulse slots to be a whole day.
+ * day has fewer than HEALTH_EXERCISE_ESTIMATE_MIN_MINUTES minutes of pulse
+ * (the validation used days with at least that many).
  *
  * @return array{mvpa_time_mins:float,mvpa_hr:float}|null
  */
@@ -471,17 +475,22 @@ function healthDayExerciseEstimate( int $pContentId, int $pMaxHr ): ?array {
 		"SELECT `data` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = 'PULSE' AND `end_date` IS NULL",
 		[ $pContentId ]
 	);
-	if( count( $rows ) < 40 ) {
-		return null;
-	}
 	$threshold = 0.64 * $pMaxHr;
 	$minutes   = [];
+	$recorded  = [];
 	foreach( $rows as $json ) {
 		foreach( json_decode( (string)$json, true ) ?: [] as $bin ) {
-			if( ( $bin['source'] ?? 'background' ) === 'background' && isset( $bin['start_time'], $bin['heart_rate'] ) && (float)$bin['heart_rate'] >= $threshold ) {
+			if( ( $bin['source'] ?? 'background' ) !== 'background' || !isset( $bin['start_time'], $bin['heart_rate'] ) ) {
+				continue;
+			}
+			$recorded[ $bin['start_time'] ] = true;
+			if( (float)$bin['heart_rate'] >= $threshold ) {
 				$minutes[ $bin['start_time'] ] = (float)$bin['heart_rate'];
 			}
 		}
+	}
+	if( count( $recorded ) < HEALTH_EXERCISE_ESTIMATE_MIN_MINUTES ) {
+		return null;
 	}
 	return [
 		'mvpa_time_mins' => (float)count( $minutes ),
