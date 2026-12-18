@@ -122,7 +122,8 @@ gaps (as opposed to data-coverage gaps, covered above).
 1. Export your data from Samsung Health (full export, no partial/date-range option exists).
 2. Use the package's "Upload Export" button to upload the raw `.tar.gz` directly — it extracts,
    archives, and imports everything it recognises in one pass. Re-running it against a newer
-   export later is safe: only genuinely new rows get imported.
+   export later is safe: only genuinely new rows get imported, and a day's step total from an
+   export taken part-way through that day is corrected by the next export.
 3. The raw heart-rate trace (`HEALTH_HR_RAW`) is large enough that it's staged and imported one
    year at a time separately, rather than as part of the single upload — see `MANUAL.md` for the
    current process.

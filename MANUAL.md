@@ -115,7 +115,7 @@ per type:
    archive uploads use), then per CSV type present: archives every genuinely-new row into
    `storage/health/history/<year>/<type>.csv` (+ referenced json blobs), collects just the new
    rows into an in-memory delta, and feeds that delta straight to the type's real DB importer.
-   **Purely additive by design** — the delta *is* the scoping mechanism, so the same code path
+   **Additive by design** (the two exceptions are the day totals and the blobs, below) — the delta *is* the scoping mechanism, so the same code path
    correctly handles both a brand-new install's full historical upload and a routine small
    incremental one, no separate date-range filter needed. Covers all Samsung-sourced items;
    `WT`/`TEMP` stay HealthForYou-only.
@@ -138,15 +138,36 @@ per type:
    successful run; any row more than `HEALTH_SAMSUNG_BYPASS_BUFFER_DAYS` (2) days behind that date
    is treated as already-imported and dropped before the dedup even runs for that year — a whole
    year is skipped entirely once nothing in it survives the cutoff. No marker yet (first-ever run)
-   means nothing is bypassed. Relies on Samsung data never being backfilled/edited once old enough
-   to clear the buffer.
+   means nothing is bypassed. A row is dated by its `start_time`, else by its own `day_time` (the
+   per-day summaries), else by `create_time` — Samsung re-stamps `create_time` on rows it rewrites,
+   which would otherwise drag old days past the cutoff. Relies on Samsung data never being
+   backfilled/edited once old enough to clear the buffer.
+
+   **Day totals are raised, not frozen.** `STEPS` and `STEPTRACK` hold a whole day's total, and an
+   export taken part-way through a day carries only the steps so far. An existing row is therefore
+   replaced when a later export has a *higher* total for the same day (steps only grow within a
+   day) and left alone when it is lower or zero — Samsung also rewrites finished days afterwards
+   with blank, zero or revised figures, and the figure already held is kept. The import page shows
+   these as "updated". For `STEPTRACK` Samsung sends several rows per day (a merged total plus one
+   per device, each re-sent as the day fills), so the fullest row per day is used, never the first
+   in the file.
+
+   **Archived blobs are replaced when their content changes.** A day's `binning_data` file keeps its
+   name while the day fills, so the copy archived by the first upload is only the part-day. A blob
+   already in `history/<year>/jsons/` is overwritten when the export holds different content under
+   the same name (compared by checksum).
+
+   **Run importers as a real user.** `STEPTRACK` places each day at local midnight using the logged-in
+   user's `site_display_timezone`; a script or test page running as the anonymous user falls back to
+   UTC and would insert a second row for every day in summer time.
 
    **Format change check**: Samsung adds, removes or reorders export columns without notice. If an
    incoming CSV header differs from the header of the archived `history/<year>/<type>.csv`, the new
    rows go to `<type>.<hash>.csv` (own header, own dedup) instead, and the import page and PHP error
    log say which columns were added/removed. Reported once, the first time that layout is seen.
 
-**Dedup**: session-shaped items (`SLEEP`/`EXERCISE`) key on exact `content_id`+`start_date`;
+**Dedup**: session-shaped items (`SLEEP`/`EXERCISE`) key on exact `content_id`+`start_date`
+(`SLEEP` fills in an existing night's score or stage minutes, `STEPS`/`STEPTRACK` raise a part-day total, see above);
 reading-shaped items key on `entry_date` (to-the-minute, since HealthForYou's own timestamps carry
 no seconds); `HEALTH_HR_RAW` keys on its own `START_TIME` primary key (checked via a plain
 indexed `SELECT` before insert, not exception-driven — catching a PK-violation exception on every
