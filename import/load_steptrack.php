@@ -25,7 +25,7 @@ $csvFile = healthFindLatestSamsungCsv( HEALTH_IMPORT_PATH, 'com.samsung.shealth.
 $jsonDir = HEALTH_IMPORT_PATH.'jsons/com.samsung.shealth.step_daily_trend/';
 
 if( !$csvFile ) {
-	$result = [ 'created' => 0, 'skipped' => 0, 'rowsNoBinning' => 0,
+	$result = [ 'created' => 0, 'updated' => 0, 'skipped' => 0, 'rowsNoBinning' => 0,
 		'errors' => [ 'No com.samsung.shealth.step_daily_trend.*.csv found in '.HEALTH_IMPORT_PATH ] ];
 } else {
 	$result = healthImportStepTrack( $csvFile, $jsonDir );
@@ -33,6 +33,7 @@ if( !$csvFile ) {
 
 $gBitSmarty->assign( 'csvFile', $csvFile ?? '(none found)' );
 $gBitSmarty->assign( 'created', $result['created'] );
+$gBitSmarty->assign( 'updated', $result['updated'] );
 $gBitSmarty->assign( 'skipped', $result['skipped'] );
 $gBitSmarty->assign( 'rowsNoBinning', $result['rowsNoBinning'] );
 $gBitSmarty->assign( 'errors',  $result['errors'] );

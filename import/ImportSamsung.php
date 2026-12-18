@@ -227,9 +227,10 @@ function samsungArchiveCsvRows( string $pType, string $pYear, array $pHeader, ar
  * Copy one blob into storage/health/history/<year>/jsons/<type>/<bucket>/ if
  * not already present there, and - for the exercise type's GPS-trace blobs
  * specifically - also into samsungTrackingPath()<year>/ for the
- * mapper package's own future use. Both are plain additive copies, never
- * overwritten if already present (Samsung's own export is byte-identical
- * for a blob that's appeared in a previous export - nothing to reconcile).
+ * mapper package's own future use. A blob already archived is replaced when the export
+ * carries different content under the same name: a day's blob keeps its name while the
+ * day fills, so the first copy archived is only the part-day. The GPS tracking copy is
+ * still additive only.
  */
 function samsungArchiveBlob( string $pType, string $pYear, string $pSrcPath, string $pFilename ): void {
 	if( !is_readable( $pSrcPath ) ) {
@@ -241,7 +242,7 @@ function samsungArchiveBlob( string $pType, string $pYear, string $pSrcPath, str
 	if( !is_dir( $dest ) ) {
 		mkdir( $dest, 0777, true );
 	}
-	if( !file_exists( $dest.$pFilename ) ) {
+	if( !file_exists( $dest.$pFilename ) || md5_file( $pSrcPath ) !== md5_file( $dest.$pFilename ) ) {
 		copy( $pSrcPath, $dest.$pFilename );
 	}
 

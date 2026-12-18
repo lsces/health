@@ -34,24 +34,49 @@ require_once __DIR__.'/ImportPulse.php'; // shared Samsung CSV/binning helpers
 
 use Bitweaver\Health\HealthDay;
 use Bitweaver\Liberty\LibertyContent;
+use Bitweaver\Liberty\LibertyXref;
 
 /**
- * Insert a STEPTRACK xref row for one day, unless one already exists for
- * this exact content_id + start_date.
+ * Store a STEPTRACK xref row for one day: insert it if the day has none, or replace
+ * the existing track when this one has a higher total. A track taken part-way
+ * through a day holds only the steps so far, and steps only grow within a day, so the
+ * larger total is the later reading. A lower total is left alone (see healthStoreSteps()).
  *
  * @param  int   $pContentId   The day's HealthDay content_id.
  * @param  int   $pDayStart    Unix timestamp of local midnight (UTC instant).
  * @param  int   $pTotalSteps
  * @param  int   $pPeakCount   Highest single 10-minute bin count.
  * @param  array $pBins        The day's full 144-bin array, as-is from source.
- * @return bool  TRUE if a new row was inserted, FALSE if one already existed (skipped).
+ * @return string  'created', 'updated' (existing track replaced) or 'skipped' (existing track kept).
  */
-function healthStoreStepTrack( int $pContentId, int $pDayStart, int $pTotalSteps, int $pPeakCount, array $pBins ): bool {
-	return LibertyContent::insertXrefReadingIfNew( $pContentId, 'STEPTRACK', $pDayStart, [
+function healthStoreStepTrack( int $pContentId, int $pDayStart, int $pTotalSteps, int $pPeakCount, array $pBins ): string {
+	global $gBitDb;
+	$values = [
 		'xkey'     => (string)$pTotalSteps,
 		'xkey_ext' => (string)$pPeakCount,
 		'edit'     => json_encode( $pBins ),
+	];
+
+	if( LibertyContent::insertXrefReadingIfNew( $pContentId, 'STEPTRACK', $pDayStart, $values ) ) {
+		return 'created';
+	}
+
+	$existing = $gBitDb->getRow(
+		"SELECT `xref_id`, `xkey` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = ? AND `start_date` = ?",
+		[ $pContentId, 'STEPTRACK', $pDayStart ]
+	);
+	if( !$existing || $pTotalSteps <= (int)$existing['xkey'] ) {
+		return 'skipped';
+	}
+
+	$xref = new LibertyXref();
+	$hash = array_merge( $values, [
+		'xref_id'    => (int)$existing['xref_id'],
+		'content_id' => $pContentId,
+		'item'       => 'STEPTRACK',
+		'start_date' => $pDayStart,
 	] );
+	return $xref->store( $hash ) ? 'updated' : 'skipped';
 }
 
 /**
@@ -60,10 +85,10 @@ function healthStoreStepTrack( int $pContentId, int $pDayStart, int $pTotalSteps
  *
  * @param  string $pCsvFile
  * @param  string $pJsonBaseDir  Directory containing the per-first-char subfolders.
- * @return array{created:int,skipped:int,rowsNoBinning:int,errors:string[]}
+ * @return array{created:int,updated:int,skipped:int,rowsNoBinning:int,errors:string[]}
  */
 function healthImportStepTrack( string $pCsvFile, string $pJsonBaseDir ): array {
-	$result = [ 'created' => 0, 'skipped' => 0, 'rowsNoBinning' => 0, 'errors' => [] ];
+	$result = [ 'created' => 0, 'updated' => 0, 'skipped' => 0, 'rowsNoBinning' => 0, 'errors' => [] ];
 
 	if( !is_readable( $pCsvFile ) ) {
 		$result['errors'][] = "Can't read $pCsvFile";
@@ -73,6 +98,10 @@ function healthImportStepTrack( string $pCsvFile, string $pJsonBaseDir ): array 
 	global $gBitUser;
 	$tz = $gBitUser->getUserTimezone();
 
+	// Samsung sends several rows for one day (the merged total plus one per device, and each
+	// re-sent as the day fills). Keep the fullest row per day, so which one is read never
+	// depends on the order of the file.
+	$fullest = [];
 	foreach( healthParseSamsungCsv( $pCsvFile ) as $row ) {
 		$filename = trim( $row['binning_data'] ?? '' );
 		$dayTime  = trim( $row['day_time'] ?? '' );
@@ -80,6 +109,15 @@ function healthImportStepTrack( string $pCsvFile, string $pJsonBaseDir ): array 
 			$result['rowsNoBinning']++;
 			continue;
 		}
+		$date = substr( $dayTime, 0, 10 );
+		if( !isset( $fullest[$date] ) || (float)( $row['count'] ?? 0 ) > (float)( $fullest[$date]['count'] ?? 0 ) ) {
+			$fullest[$date] = $row;
+		}
+	}
+
+	foreach( $fullest as $row ) {
+		$filename = trim( $row['binning_data'] );
+		$dayTime  = trim( $row['day_time'] );
 
 		$bins = healthLoadBinningData( $pJsonBaseDir, $filename );
 		if( !$bins ) {
@@ -100,11 +138,7 @@ function healthImportStepTrack( string $pCsvFile, string $pJsonBaseDir ): array 
 		$peak   = $counts ? (int)max( $counts ) : 0;
 
 		$day = HealthDay::findOrCreate( $date );
-		if( healthStoreStepTrack( $day->mContentId, $dayStart->getTimestamp(), $total, $peak, $bins ) ) {
-			$result['created']++;
-		} else {
-			$result['skipped']++;
-		}
+		$result[ healthStoreStepTrack( $day->mContentId, $dayStart->getTimestamp(), $total, $peak, $bins ) ]++;
 	}
 
 	return $result;
