@@ -353,6 +353,47 @@ function healthFormatSleepLine( ?float $pSleepScore, array $pSleepSessions ): ?s
 }
 
 /**
+ * Sessions of an overnight item (SLEEP, OXIDESAT) filed by the day they
+ * END, which is the day the person woke up: the rows are stored on the day
+ * a session starts, so a night that starts in the evening is read from the
+ * previous day's item and a session that starts after midnight stays where
+ * it is. $pMinutes returns a row's length in minutes from its own figures;
+ * a row without one counts as ending when it starts. Archived rows are left
+ * out. Day boundaries are in the viewing user's timezone.
+ *
+ * @param  callable $pMinutes  fn( array $row, array $detail ): float
+ * @return array<int, array{start_date:int,xkey:string,xkey_ext:string,detail:array}>  by start time
+ */
+function healthDayWakeRows( int $pContentId, string $pItem, callable $pMinutes ): array {
+	global $gBitDb, $gBitUser;
+	$title = (string)$gBitDb->getOne( "SELECT `title` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` = ?", [ $pContentId ] );
+	if( !preg_match( '/^\d{4}-\d{2}-\d{2}$/', $title ) ) {
+		return [];
+	}
+	$prevId = $gBitDb->getOne(
+		"SELECT `content_id` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_type_guid` = ? AND `title` = ?",
+		[ HEALTHDAY_CONTENT_TYPE_GUID, ( new \DateTime( $title ) )->modify( '-1 day' )->format( 'Y-m-d' ) ]
+	);
+	$ids  = $prevId ? [ $pContentId, (int)$prevId ] : [ $pContentId ];
+	$rows = $gBitDb->getAll(
+		"SELECT `start_date`, `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref`
+			WHERE `content_id` IN (".implode( ',', array_fill( 0, count( $ids ), '?' ) ).") AND `item` = ? AND `end_date` IS NULL
+			ORDER BY `start_date`",
+		[ ...$ids, $pItem ]
+	);
+	$tz  = $gBitUser->getUserTimezone();
+	$out = [];
+	foreach( $rows as $row ) {
+		$detail = json_decode( (string)$row['data'], true ) ?: [];
+		$end    = (int)$row['start_date'] + (int)round( 60 * $pMinutes( $row, $detail ) );
+		if( ( new \DateTime( '@'.$end ) )->setTimezone( $tz )->format( 'Y-m-d' ) === $title ) {
+			$out[] = [ 'start_date' => (int)$row['start_date'], 'xkey' => $row['xkey'], 'xkey_ext' => $row['xkey_ext'], 'detail' => $detail ];
+		}
+	}
+	return $out;
+}
+
+/**
  * SLEEP day-summary: every session that day, since a night can genuinely
  * have several (see ImportSleep.php's own docblock) - picking/aggregating
  * a single headline figure from multiple real sessions is a display
@@ -364,22 +405,39 @@ function healthFormatSleepLine( ?float $pSleepScore, array $pSleepSessions ): ?s
  * @return array<int, array{score:float,duration_minutes:float,efficiency:?float}>
  */
 function healthDaySummarySleep( int $pContentId ): array {
-	global $gBitDb;
-	$rows = $gBitDb->getAll(
-		"SELECT `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref`
-			WHERE `content_id` = ? AND `item` = 'SLEEP' ORDER BY CAST(`xkey_ext` AS DOUBLE PRECISION) DESC",
-		[ $pContentId ]
-	);
+	$rows = healthDayWakeRows( $pContentId, 'SLEEP', fn( $row ) => (float)$row['xkey_ext'] );
 	$sessions = [];
 	foreach( $rows as $row ) {
-		$detail = json_decode( (string)$row['data'], true ) ?: [];
 		$sessions[] = [
 			'score'            => (float)$row['xkey'],
 			'duration_minutes' => (float)$row['xkey_ext'],
-			'efficiency'       => isset( $detail['efficiency'] ) ? (float)$detail['efficiency'] : null,
+			'efficiency'       => isset( $row['detail']['efficiency'] ) ? (float)$row['detail']['efficiency'] : null,
 		];
 	}
+	usort( $sessions, fn( $a, $b ) => $b['duration_minutes'] <=> $a['duration_minutes'] );
 	return $sessions;
+}
+
+/**
+ * "Active: 80.5 min, exercise: 3.6 min at 98 bpm, highest: 149 bpm" - the
+ * Summary tab's previous-day activity line, from the ENERGY row's own
+ * detail (vitality_score describes the day before its date; see
+ * ImportEnergy.php). Exercise is Samsung's moderate-to-vigorous time and the
+ * heart rate during it. Null when the row carries no activity figures.
+ */
+function healthFormatPrevActivityLine( array $pDetail ): ?string {
+	$parts = [];
+	if( isset( $pDetail['active_time_mins'] ) ) {
+		$parts[] = 'Active: '.healthFormatNumber( (float)$pDetail['active_time_mins'] ).' min';
+	}
+	if( isset( $pDetail['mvpa_time_mins'] ) ) {
+		$parts[] = 'Exercise: '.healthFormatNumber( (float)$pDetail['mvpa_time_mins'] ).' min'
+			.( isset( $pDetail['mvpa_hr'] ) && (float)$pDetail['mvpa_time_mins'] > 0 ? ' at '.healthFormatNumber( (float)$pDetail['mvpa_hr'] ).' bpm' : '' );
+	}
+	if( isset( $pDetail['max_hr'] ) ) {
+		$parts[] = 'Highest: '.healthFormatNumber( (float)$pDetail['max_hr'] ).' bpm';
+	}
+	return $parts ? implode( ', ', $parts ) : null;
 }
 
 /**
@@ -502,8 +560,8 @@ function healthFormatOxidesatBelow( $pStored, array $pDetail ): string {
 }
 
 /**
- * Oxygen lines for the Summary tab: one per watch session (OXIDESAT, the
- * session average, lowest value and when, how much was under 90% and 85%,
+ * Oxygen lines for the Summary tab: one per watch session that ended on this
+ * day (OXIDESAT, filed by wake-up day, see healthDayWakeRows(); the session average, lowest value and when, how much was under 90% and 85%,
  * how much of the session was recorded) and one per hand-taken reading
  * (OXI rows that are not the watch's own). Archived rows are left out.
  * Session times are in the viewing user's timezone; `low_time` is already
@@ -516,17 +574,14 @@ function healthDaySummaryOxygen( int $pContentId ): array {
 	$tz  = $gBitUser->getUserTimezone();
 	$out = [ 'sessions' => [], 'spots' => [] ];
 
-	$rows = $gBitDb->getAll(
-		"SELECT `start_date`, `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref`
-			WHERE `content_id` = ? AND `item` = 'OXIDESAT' AND `end_date` IS NULL ORDER BY `start_date`",
-		[ $pContentId ]
-	);
+	$rows = healthDayWakeRows( $pContentId, 'OXIDESAT', fn( $row, $d ) => (float)( $d['session_mins'] ?? 0 ) );
 	foreach( $rows as $row ) {
-		$d     = json_decode( (string)$row['data'], true ) ?: [];
+		$d     = $row['detail'];
 		$start = ( new \DateTime( '@'.$row['start_date'] ) )->setTimezone( $tz );
+		$end   = !empty( $d['session_mins'] ) ? ( clone $start )->modify( '+'.(int)round( (float)$d['session_mins'] ).' minutes' ) : null;
 		$line  = $start->format( 'H:i' );
-		if( !empty( $d['session_mins'] ) ) {
-			$line .= '-'.( clone $start )->modify( '+'.(int)round( (float)$d['session_mins'] ).' minutes' )->format( 'H:i' );
+		if( $end ) {
+			$line .= '-'.$end->format( 'H:i' );
 		}
 		$line .= ': ';
 		$parts = [];

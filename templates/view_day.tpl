@@ -49,6 +49,9 @@
 						{if $energyLine}
 							<tr><td>{tr}Energy{/tr}</td><td>{$energyLine|escape}</td></tr>
 						{/if}
+						{if $prevActivityLine}
+							<tr><td>{tr}Previous day activity{/tr}</td><td>{$prevActivityLine|escape}</td></tr>
+						{/if}
 						{if $sleepLine}
 							<tr><td>{tr}Sleep{/tr}</td><td>{$sleepLine|escape}</td></tr>
 						{/if}

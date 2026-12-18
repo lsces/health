@@ -58,7 +58,7 @@ where noted. "Source" is which import pipeline populates it.
 | `STEMP` | Samsung | `stemp` | `key-json-detail` | same half-hour-slot shape as PULSE |
 | `HRV` | Samsung | `hrv` | `key-json-detail` | same half-hour-slot shape as PULSE (sdnn/rmssd) |
 | `STEPS` | Samsung (`activity.day_summary`) | `general` | `key-json-text` | xkey=steps, xkey_ext=active mins, data=json `{active_kcal}` |
-| `ENERGY` | Samsung (`vitality_score`) | `general` | `key-json-text` | xkey=total_score, xkey_ext=shrv_value (sleep HRV), data=json `{shrv_score,activity_score,sleep_score}` |
+| `ENERGY` | Samsung (`vitality_score`) | `general` | `key-json-text` | xkey=total_score, xkey_ext=shrv_value (sleep HRV), data=json `{shrv_score,activity_score,sleep_score}` plus the previous day's activity and sleeping heart rate (below) |
 | `SLEEP` | Samsung | `general` | `key-json-text` | one row per sleep *session*, not per day; xkey=sleep_score, xkey_ext=duration(mins), data=json `{efficiency}`. A night Samsung left unscored is kept from the `sleep_stage` export instead: xkey empty, duration = bed to wake (awake time included), data adds `scored:false`; every night with stage data also gets `awake_min`, `light_min`, `deep_min`, `rem_min`; a later export that scores it fills the row in |
 | `STEPTRACK` | Samsung (`step_daily_trend`) | `general` | `key-json-detail` | one row/day; xkey=total steps, xkey_ext=peak-10-min, data=day track json |
 | `RAISEDHR` | derived, from `HEALTH_HR_RAW` (below) | `general` | `key-json-text` | one row/day; xkey/xkey_ext=mins≥90/100bpm, data=json split by exercise/background source + hr_min/hr_max |
@@ -85,6 +85,22 @@ ten-minute slices (a ten-minute window with one low reading counts as the whole 
 "Oxygen (watch)" line and the `OXIDESAT` list page therefore show counts of windows out of those recorded
 ("5 of 50 windows"), worked out from the row's own `coverage_mins` and `sample_count`, and whole minutes out
 of those recorded for the one-minute slices. The Data tab still shows the stored values.
+
+The day view files each night under the day it ended (the wake-up day), not the day it started: the rows
+are stored on the start day, so the Summary tab's Sleep and "Oxygen (watch)" lines read the evening's rows
+from the previous day's item.
+The Data tab still lists each row on the day it is stored.
+
+**`ENERGY` also carries the previous day's activity.** The score is made in the morning, so each
+`vitality_score` row describes the day *before* its date (its active time equals the previous day's `STEPS`
+active minutes). The `data` json keeps, in minutes and beats per minute: `active_time_mins` and
+`mvpa_time_mins` (moderate-to-vigorous exercise), each with Samsung's own optimal range
+(`*_opt_min`/`*_opt_max`); `mvpa_hr` (heart rate during that exercise, with its range) and `max_hr`; and the
+sleeping heart rate `sleep_hr` with its score and baseline range (`sleep_hr_score`, `sleep_hr_base_min`,
+`sleep_hr_base_max`) and `sleep_timing`/`sleep_regularity`. Which Samsung field is which was worked out from
+the field names and ranges, not from Samsung's documentation. Samsung's exports only hold `vitality_score` rows
+from late August 2026, so earlier days have no previous-day figures. Importing again adds any of these keys a
+row is missing and never replaces what is stored. The Summary tab shows them as "Previous day activity".
 
 **`EXERCISE.xkey_ext` is deliberately the raw, sometimes-wrong clock-span, not Samsung's own
 `duration` field.** Confirmed against real data: ~32% of sessions have a clock-span disagreeing
