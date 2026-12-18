@@ -222,10 +222,10 @@ class HealthDay extends LibertyContent {
 	 * rebuild time, cheaper to read than decoding every PULSE slot's json
 	 * again for the same figure. Both fixed 2026-08-23.
 	 *
-	 * Steps is the bottom line, "Step: 8,321, 45m, 320K" via the compact
-	 * healthFormatStepsLineCompact() - deliberately not the same, fuller
-	 * line the Summary tab shows (that one keeps Activity and field-name
-	 * prefixes; this one dropped them, 2026-08-24, to fit one line here).
+	 * Exercise is the bottom line, "Exrs: 8,321, 45m, 320K, 3.6m" via the compact
+	 * healthFormatStepsLineCompact() (the last figure is the moderate-to-vigorous
+	 * time) - deliberately not the same, fuller line the Summary tab shows (that
+	 * one keeps field-name prefixes; this one drops them to fit one line here).
 	 *
 	 * Returns '' (renders nothing, falls through to no tile) for a day with
 	 * none of WT/BP/RAISEDHR/Steps at all.
@@ -245,7 +245,7 @@ class HealthDay extends LibertyContent {
 		$raisedHr = $raisedHrData ? json_decode( (string)$raisedHrData, true ) : null;
 		$hasRaisedHr = is_array( $raisedHr ) && isset( $raisedHr['hr_min'], $raisedHr['hr_max'] );
 
-		// Steps: compact "Step: 8,321, 45m, 320K" bottom line (no Activity,
+		// Exercise: compact "Exrs: 8,321, 45m, 320K, 3.6m" bottom line (no Activity,
 		// no field-name prefixes on Mins/Kcal - the author's own trim, 2026-08-24,
 		// specifically to keep it to one line on the cell; see
 		// healthFormatStepsLineCompact()'s own docblock). Its presence also
@@ -253,7 +253,7 @@ class HealthDay extends LibertyContent {
 		// (no WT/BP/RAISEDHR) shouldn't be hidden just because none of the
 		// *other* three have data.
 		$steps     = healthDaySummarySteps( $contentId );
-		$stepsLine = healthFormatStepsLineCompact( $steps );
+		$stepsLine = healthFormatStepsLineCompact( $steps, $steps ? healthDaySummaryExerciseFigures( $contentId ) : null );
 
 		// Notes (the one thing typed in by hand): a day with a note renders its tile even with no
 		// readings at all - the note is the reason to look - and the note lines go last, one per note.

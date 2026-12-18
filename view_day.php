@@ -108,8 +108,7 @@ $gBitSmarty->assign( 'hrMax',       $pulse['max'] ?? null );
 $gBitSmarty->assign( 'hrAvg',       $pulse['avg'] ?? null );
 $gBitSmarty->assign( 'energyLine',  isset( $energy['total_score'] ) ? healthFormatNumber( $energy['total_score'] ) : null );
 $gBitSmarty->assign( 'hrvLine',     isset( $energy['shrv_value'] )  ? healthFormatNumber( $energy['shrv_value'] )  : null );
-$gBitSmarty->assign( 'prevActivityLine', healthFormatPrevActivityLine( $energy['detail'] ?? [] ) );
 $gBitSmarty->assign( 'sleepLine',   healthFormatSleepLine( $energy['detail']['sleep_score'] ?? null, $sleepSessions ) );
-$gBitSmarty->assign( 'stepsLine',   healthFormatStepsLine( $steps, $energy['detail']['activity_score'] ?? null ) );
+$gBitSmarty->assign( 'stepsLine',   healthFormatStepsLine( $steps, healthDaySummaryExercise( $contentId ) ) );
 
 $gBitSystem->display( 'bitpackage:health/view_day.tpl', KernelTools::tra( 'Day' ).': '.$gContent->getTitle() );

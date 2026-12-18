@@ -353,6 +353,26 @@ function healthFormatSleepLine( ?float $pSleepScore, array $pSleepSessions ): ?s
 }
 
 /**
+ * The HealthDay next to this one: `$pModifier` is a DateTime modifier such as
+ * '-1 day' or '+1 day'. Returns this day's own date title ('' when it is not
+ * a date) and the neighbour's content_id, null when that day has no item.
+ *
+ * @return array{title:string,content_id:?int}
+ */
+function healthAdjacentDay( int $pContentId, string $pModifier ): array {
+	global $gBitDb;
+	$title = (string)$gBitDb->getOne( "SELECT `title` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` = ?", [ $pContentId ] );
+	if( !preg_match( '/^\d{4}-\d{2}-\d{2}$/', $title ) ) {
+		return [ 'title' => '', 'content_id' => null ];
+	}
+	$id = $gBitDb->getOne(
+		"SELECT `content_id` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_type_guid` = ? AND `title` = ?",
+		[ HEALTHDAY_CONTENT_TYPE_GUID, ( new \DateTime( $title ) )->modify( $pModifier )->format( 'Y-m-d' ) ]
+	);
+	return [ 'title' => $title, 'content_id' => $id ? (int)$id : null ];
+}
+
+/**
  * Sessions of an overnight item (SLEEP, OXIDESAT) filed by the day they
  * END, which is the day the person woke up: the rows are stored on the day
  * a session starts, so a night that starts in the evening is read from the
@@ -366,14 +386,12 @@ function healthFormatSleepLine( ?float $pSleepScore, array $pSleepSessions ): ?s
  */
 function healthDayWakeRows( int $pContentId, string $pItem, callable $pMinutes ): array {
 	global $gBitDb, $gBitUser;
-	$title = (string)$gBitDb->getOne( "SELECT `title` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` = ?", [ $pContentId ] );
-	if( !preg_match( '/^\d{4}-\d{2}-\d{2}$/', $title ) ) {
+	$prev    = healthAdjacentDay( $pContentId, '-1 day' );
+	$title   = $prev['title'];
+	$prevId  = $prev['content_id'];
+	if( $title === '' ) {
 		return [];
 	}
-	$prevId = $gBitDb->getOne(
-		"SELECT `content_id` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_type_guid` = ? AND `title` = ?",
-		[ HEALTHDAY_CONTENT_TYPE_GUID, ( new \DateTime( $title ) )->modify( '-1 day' )->format( 'Y-m-d' ) ]
-	);
 	$ids  = $prevId ? [ $pContentId, (int)$prevId ] : [ $pContentId ];
 	$rows = $gBitDb->getAll(
 		"SELECT `start_date`, `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref`
@@ -419,25 +437,93 @@ function healthDaySummarySleep( int $pContentId ): array {
 }
 
 /**
- * "Active: 80.5 min, exercise: 3.6 min at 98 bpm, highest: 149 bpm" - the
- * Summary tab's previous-day activity line, from the ENERGY row's own
- * detail (vitality_score describes the day before its date; see
- * ImportEnergy.php). Exercise is Samsung's moderate-to-vigorous time and the
- * heart rate during it. Null when the row carries no activity figures.
+ * "Moderate-to-vigorous: 3.6 min at 97.5 bpm" - Samsung's moderate-to-
+ * vigorous exercise time and the heart rate during it, from an ENERGY row's
+ * own detail. That row describes the day BEFORE its date (see
+ * ImportEnergy.php), so the caller passes the NEXT day's row for the day it
+ * is showing. Its `max_hr` is a fixed zone limit (149, 150 for part of the
+ * year), not the day's highest pulse, so it is not shown. Null when the row
+ * carries no exercise figures.
  */
-function healthFormatPrevActivityLine( array $pDetail ): ?string {
-	$parts = [];
-	if( isset( $pDetail['active_time_mins'] ) ) {
-		$parts[] = 'Active: '.healthFormatNumber( (float)$pDetail['active_time_mins'] ).' min';
+function healthFormatExerciseLine( array $pDetail, bool $pEstimate = false ): ?string {
+	if( !isset( $pDetail['mvpa_time_mins'] ) ) {
+		return null;
 	}
-	if( isset( $pDetail['mvpa_time_mins'] ) ) {
-		$parts[] = 'Exercise: '.healthFormatNumber( (float)$pDetail['mvpa_time_mins'] ).' min'
-			.( isset( $pDetail['mvpa_hr'] ) && (float)$pDetail['mvpa_time_mins'] > 0 ? ' at '.healthFormatNumber( (float)$pDetail['mvpa_hr'] ).' bpm' : '' );
+	return 'Moderate-to-vigorous'.( $pEstimate ? ' (est.)' : '' ).': '.healthFormatNumber( (float)$pDetail['mvpa_time_mins'] ).' min'
+		.( isset( $pDetail['mvpa_hr'] ) && (float)$pDetail['mvpa_time_mins'] > 0 ? ' at '.healthFormatNumber( (float)$pDetail['mvpa_hr'] ).' bpm' : '' );
+}
+
+/**
+ * Moderate-to-vigorous time worked out from the day's own 1-minute pulse
+ * (the `background` bins stored in the PULSE slots; the per-second samples of
+ * a recorded exercise session are not minutes and are left out): the minutes at or above 64% of the
+ * max heart rate, and their average pulse. Samsung does not say how it
+ * counts; against the 104 days where both exist this agreed to within about
+ * 2.6 minutes on average and about 1 bpm on the heart rate, so it is an
+ * estimate, used only where Samsung's own figure is missing. Null when the
+ * day has too few pulse slots to be a whole day.
+ *
+ * @return array{mvpa_time_mins:float,mvpa_hr:float}|null
+ */
+function healthDayExerciseEstimate( int $pContentId, int $pMaxHr ): ?array {
+	global $gBitDb;
+	$rows = $gBitDb->getCol(
+		"SELECT `data` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = 'PULSE' AND `end_date` IS NULL",
+		[ $pContentId ]
+	);
+	if( count( $rows ) < 40 ) {
+		return null;
 	}
-	if( isset( $pDetail['max_hr'] ) ) {
-		$parts[] = 'Highest: '.healthFormatNumber( (float)$pDetail['max_hr'] ).' bpm';
+	$threshold = 0.64 * $pMaxHr;
+	$minutes   = [];
+	foreach( $rows as $json ) {
+		foreach( json_decode( (string)$json, true ) ?: [] as $bin ) {
+			if( ( $bin['source'] ?? 'background' ) === 'background' && isset( $bin['start_time'], $bin['heart_rate'] ) && (float)$bin['heart_rate'] >= $threshold ) {
+				$minutes[ $bin['start_time'] ] = (float)$bin['heart_rate'];
+			}
+		}
 	}
-	return $parts ? implode( ', ', $parts ) : null;
+	return [
+		'mvpa_time_mins' => (float)count( $minutes ),
+		'mvpa_hr'        => $minutes ? round( array_sum( $minutes ) / count( $minutes ), 1 ) : 0.0,
+	];
+}
+
+/**
+ * The exercise figures for a day: Samsung's own from the next day's ENERGY
+ * row, or, when that day exists but has no energy score (a morning the
+ * watch's sleep analysis did not run), an estimate from the day's own pulse
+ * (see healthDayExerciseEstimate()). Null for the latest day, whose next day
+ * does not exist yet, and for a day with too little pulse to estimate.
+ *
+ * @return array{mvpa_time_mins:float,mvpa_hr:?float,estimate:bool}|null
+ */
+function healthDaySummaryExerciseFigures( int $pContentId ): ?array {
+	global $gBitDb;
+	$next = healthAdjacentDay( $pContentId, '+1 day' )['content_id'];
+	if( !$next ) {
+		return null;
+	}
+	$row = LibertyContent::lookupXrefByItem( $next, 'ENERGY', HEALTHDAY_CONTENT_TYPE_GUID );
+	$detail = $row ? ( json_decode( (string)$row['data'], true ) ?: [] ) : [];
+	if( isset( $detail['mvpa_time_mins'] ) ) {
+		return [ 'mvpa_time_mins' => (float)$detail['mvpa_time_mins'], 'mvpa_hr' => isset( $detail['mvpa_hr'] ) ? (float)$detail['mvpa_hr'] : null, 'estimate' => false ];
+	}
+	$latest = $gBitDb->getOne(
+		"SELECT `data` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `item` = 'ENERGY' AND `end_date` IS NULL AND `data` LIKE '%\"max_hr\"%' ORDER BY `start_date` DESC"
+	);
+	$maxHr = (int)round( (float)( ( json_decode( (string)$latest, true ) ?: [] )['max_hr'] ?? 0 ) );
+	$estimate = $maxHr > 0 ? healthDayExerciseEstimate( $pContentId, $maxHr ) : null;
+	return $estimate ? $estimate + [ 'estimate' => true ] : null;
+}
+
+/**
+ * The Summary tab's exercise part for a day, "Moderate-to-vigorous: 3.6 min
+ * at 97.5 bpm" ("(est.)" after the label for an estimate), or null.
+ */
+function healthDaySummaryExercise( int $pContentId ): ?string {
+	$figures = healthDaySummaryExerciseFigures( $pContentId );
+	return $figures ? healthFormatExerciseLine( $figures, $figures['estimate'] ) : null;
 }
 
 /**
@@ -487,41 +573,44 @@ function healthDaySummarySteps( int $pContentId ): ?array {
 }
 
 /**
- * "Step: 8,321, 45m, 320K" - Calendar day-cell's compact Steps line (added
- * 2026-08-24, the author's own trim): count/active-mins/active-kcal only, no
- * Activity (that stays Summary-tab-only, see healthFormatStepsLine()) and
- * no field labels beyond "Step:" - "m"/"K" suffixed straight onto the
- * number instead of "Mins:"/"Kcal:" prefixes, specifically so the whole
- * line fits on the cell's one remaining row. Returns null (no line at all)
- * if there's no STEPS row that day.
+ * "Exrs: 8,321, 45m, 320K, 3.6m" - Calendar day-cell's compact exercise line:
+ * count/active-mins/active-kcal, then the moderate-to-vigorous minutes (with
+ * a "~" in front when they are an estimate, see
+ * healthDaySummaryExerciseFigures()). No field labels beyond "Exrs:" -
+ * "m"/"K" suffixed straight onto the number instead of "Mins:"/"Kcal:"
+ * prefixes, specifically so the whole line fits on the cell's one remaining
+ * row. Returns null (no line at all) if there's no STEPS row that day.
  */
-function healthFormatStepsLineCompact( ?array $pSteps ): ?string {
+function healthFormatStepsLineCompact( ?array $pSteps, ?array $pExercise = null ): ?string {
 	if( !$pSteps ) {
 		return null;
 	}
-	return 'Step: '.number_format( $pSteps['count'] ).', '.healthFormatNumber( $pSteps['active_mins'] ).'m, '.healthFormatNumber( $pSteps['active_kcal'] ).'K';
+	$line = 'Exrs: '.number_format( $pSteps['count'] ).', '.healthFormatNumber( $pSteps['active_mins'] ).'m, '.healthFormatNumber( $pSteps['active_kcal'] ).'K';
+	if( $pExercise ) {
+		$line .= ', '.( $pExercise['estimate'] ? '~' : '' ).healthFormatNumber( $pExercise['mvpa_time_mins'] ).'m';
+	}
+	return $line;
 }
 
 /**
- * "Count: 8321, Mins: 45, Kcal: 320, Activity: 78" - Summary tab's fuller
- * Steps line: Steps' own count/active-mins/active-kcal plus ENERGY's
- * activity_score folded onto the same line, rather than Activity getting a
- * row of its own - the author's own call, 2026-08-24. Either half can be
- * missing (a day with STEPS but no ENERGY row, or vice versa) - whichever
- * parts exist are shown, nothing shown as zero. Returns null if there's
- * nothing at all to show. The Calendar day-cell uses the more compact
- * healthFormatStepsLineCompact() instead, not this one - the two
- * deliberately don't match once the tile got trimmed down.
+ * "Count: 8321, Mins: 45, Kcal: 320, Moderate-to-vigorous: 3.6 min at 97.5 bpm,
+ * Highest: 149 bpm" - Summary tab's fuller Exercise line: the day's own
+ * step count, active minutes and active kcal, then the exercise part
+ * (healthDaySummaryExercise(), from the next day's ENERGY row). Either half
+ * can be missing - whichever parts exist are shown, nothing shown as zero.
+ * Returns null if there's nothing at all to show. The Calendar day-cell uses
+ * the more compact healthFormatStepsLineCompact() instead, not this one -
+ * the two deliberately don't match once the tile got trimmed down.
  */
-function healthFormatStepsLine( ?array $pSteps, ?float $pActivityScore ): ?string {
+function healthFormatStepsLine( ?array $pSteps, ?string $pExercise = null ): ?string {
 	$parts = [];
 	if( $pSteps ) {
 		$parts[] = 'Count: '.number_format( $pSteps['count'] );
 		$parts[] = 'Mins: '.healthFormatNumber( $pSteps['active_mins'] );
 		$parts[] = 'Kcal: '.healthFormatNumber( $pSteps['active_kcal'] );
 	}
-	if( $pActivityScore !== null ) {
-		$parts[] = 'Activity: '.healthFormatNumber( $pActivityScore );
+	if( $pExercise !== null ) {
+		$parts[] = $pExercise;
 	}
 	return $parts ? implode( ', ', $parts ) : null;
 }

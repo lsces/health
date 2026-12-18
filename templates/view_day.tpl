@@ -49,9 +49,6 @@
 						{if $energyLine}
 							<tr><td>{tr}Energy{/tr}</td><td>{$energyLine|escape}</td></tr>
 						{/if}
-						{if $prevActivityLine}
-							<tr><td>{tr}Previous day activity{/tr}</td><td>{$prevActivityLine|escape}</td></tr>
-						{/if}
 						{if $sleepLine}
 							<tr><td>{tr}Sleep{/tr}</td><td>{$sleepLine|escape}</td></tr>
 						{/if}
@@ -59,7 +56,7 @@
 							<tr><td>{tr}HRV{/tr}</td><td>{$hrvLine|escape}</td></tr>
 						{/if}
 						{if $stepsLine}
-							<tr><td>{tr}Steps{/tr}</td><td>{$stepsLine|escape}</td></tr>
+							<tr><td>{tr}Exercise{/tr}</td><td>{$stepsLine|escape}</td></tr>
 						{/if}
 						{if !$wtSummary && !$bpCount && $hrMin === null && $hrAvg === null && !$energyLine && !$sleepLine && !$hrvLine && !$stepsLine && !$oxygen.sessions && !$oxygen.spots && !$dayNotes}
 							<tr><td colspan="2">{tr}Nothing to summarise for this day yet.{/tr}</td></tr>

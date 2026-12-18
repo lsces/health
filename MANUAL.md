@@ -100,7 +100,17 @@ sleeping heart rate `sleep_hr` with its score and baseline range (`sleep_hr_scor
 `sleep_hr_base_max`) and `sleep_timing`/`sleep_regularity`. Which Samsung field is which was worked out from
 the field names and ranges, not from Samsung's documentation. Samsung's exports only hold `vitality_score` rows
 from late August 2026, so earlier days have no previous-day figures. Importing again adds any of these keys a
-row is missing and never replaces what is stored. The Summary tab shows them as "Previous day activity".
+row is missing and never replaces what is stored. `max_hr` is a fixed zone limit (149, 150 for part of the
+year), not the day's highest pulse. Because a row describes the day before it, the Summary tab puts a day's
+moderate-to-vigorous time and the heart rate during it on that day's "Exercise" row (the old Steps row, which
+also carries the step count), read from the *next* day's `ENERGY` row, so today shows none until tomorrow's
+score exists. A morning with no energy score (the sleep analysis did not run) has no such row, so the line
+shows an estimate marked "(est.)": the minutes at or above 64% of `max_hr` in the day's 1-minute background
+pulse (the `source: background` bins in `PULSE`; per-second samples from a recorded exercise session are left
+out) and their average pulse. Samsung does not publish its method; over 62 days where both exist the estimate
+was within about 3 minutes on average (about 1 minute low) and within about 3 bpm on the heart rate.
+The calendar day tile's last line carries the same time: "Exrs: 8,321, 45m, 320K, 3.6m" (steps, active minutes,
+active kcal, moderate-to-vigorous minutes), with a "~" in front of an estimated time.
 
 **`EXERCISE.xkey_ext` is deliberately the raw, sometimes-wrong clock-span, not Samsung's own
 `duration` field.** Confirmed against real data: ~32% of sessions have a clock-span disagreeing
