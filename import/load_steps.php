@@ -22,7 +22,7 @@ require_once __DIR__.'/ImportSteps.php';
 $csvFile = healthFindLatestSamsungCsv( HEALTH_IMPORT_PATH, 'com.samsung.shealth.activity.day_summary' );
 
 if( !$csvFile ) {
-	$result = [ 'created' => 0, 'skipped' => 0,
+	$result = [ 'created' => 0, 'updated' => 0, 'skipped' => 0,
 		'errors' => [ 'No com.samsung.shealth.activity.day_summary.*.csv found in '.HEALTH_IMPORT_PATH ] ];
 } else {
 	$result = healthImportSteps( $csvFile );
@@ -30,6 +30,7 @@ if( !$csvFile ) {
 
 $gBitSmarty->assign( 'csvFile', $csvFile ?? '(none found)' );
 $gBitSmarty->assign( 'created', $result['created'] );
+$gBitSmarty->assign( 'updated', $result['updated'] );
 $gBitSmarty->assign( 'skipped', $result['skipped'] );
 $gBitSmarty->assign( 'errors',  $result['errors'] );
 

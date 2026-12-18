@@ -30,12 +30,15 @@ require_once __DIR__.'/ImportPulse.php'; // healthParseSamsungCsv(), healthFindL
 
 use Bitweaver\Health\HealthDay;
 use Bitweaver\Liberty\LibertyContent;
+use Bitweaver\Liberty\LibertyXref;
 
 /**
- * Insert a STEPS xref row for one day, unless one already exists for this
- * exact content_id + start_date. start_date carries the day's own timestamp;
- * entry_date is left to LibertyXref's own default (when the row was
- * created).
+ * Store a STEPS xref row for one day: insert it if the day has none, or raise the
+ * existing row if this export has a higher step count. An export taken part-way
+ * through a day carries only the steps so far, and steps only grow within a day, so
+ * the larger count is the later reading. A lower count is left alone: Samsung
+ * rewrites finished days after the fact (blank, zero or revised totals) and the
+ * figure already held is kept.
  *
  * @param  int   $pContentId  The day's HealthDay content_id.
  * @param  int   $pTimestamp  Unix timestamp (midday UTC of that date — no
@@ -43,24 +46,46 @@ use Bitweaver\Liberty\LibertyContent;
  * @param  int   $pSteps
  * @param  float $pActiveMins
  * @param  float $pActiveKcal
- * @return bool  TRUE if a new row was inserted, FALSE if one already existed (skipped).
+ * @return string  'created', 'updated' (existing row raised) or 'skipped' (existing row kept).
  */
-function healthStoreSteps( int $pContentId, int $pTimestamp, int $pSteps, float $pActiveMins, float $pActiveKcal ): bool {
-	return LibertyContent::insertXrefReadingIfNew( $pContentId, 'STEPS', $pTimestamp, [
+function healthStoreSteps( int $pContentId, int $pTimestamp, int $pSteps, float $pActiveMins, float $pActiveKcal ): string {
+	global $gBitDb;
+	$values = [
 		'xkey'     => (string)$pSteps,
 		'xkey_ext' => (string)round( $pActiveMins, 1 ),
 		'edit'     => json_encode( [ 'active_kcal' => round( $pActiveKcal, 1 ) ] ),
+	];
+
+	if( LibertyContent::insertXrefReadingIfNew( $pContentId, 'STEPS', $pTimestamp, $values ) ) {
+		return 'created';
+	}
+
+	$existing = $gBitDb->getRow(
+		"SELECT `xref_id`, `xkey` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` = ? AND `item` = ? AND `start_date` = ?",
+		[ $pContentId, 'STEPS', $pTimestamp ]
+	);
+	if( !$existing || $pSteps <= (int)$existing['xkey'] ) {
+		return 'skipped';
+	}
+
+	$xref = new LibertyXref();
+	$hash = array_merge( $values, [
+		'xref_id'    => (int)$existing['xref_id'],
+		'content_id' => $pContentId,
+		'item'       => 'STEPS',
+		'start_date' => $pTimestamp,
 	] );
+	return $xref->store( $hash ) ? 'updated' : 'skipped';
 }
 
 /**
  * Run the full activity.day_summary import.
  *
  * @param  string $pCsvFile
- * @return array{created:int,skipped:int,errors:string[]}
+ * @return array{created:int,updated:int,skipped:int,errors:string[]}
  */
 function healthImportSteps( string $pCsvFile ): array {
-	$result = [ 'created' => 0, 'skipped' => 0, 'errors' => [] ];
+	$result = [ 'created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => [] ];
 
 	if( !is_readable( $pCsvFile ) ) {
 		$result['errors'][] = "Can't read $pCsvFile";
@@ -78,7 +103,8 @@ function healthImportSteps( string $pCsvFile ): array {
 
 		$steps = (int)( $row['step_count'] ?? 0 );
 		if( $steps <= 0 ) {
-			$result['errors'][] = "Row $rowNum ($date): no step count";
+			// Samsung rewrites old days with a zero count; the figure already held is kept.
+			$result['skipped']++;
 			continue;
 		}
 
@@ -86,11 +112,7 @@ function healthImportSteps( string $pCsvFile ): array {
 		$activeKcal = (float)( $row['calorie'] ?? 0 );
 
 		$day = HealthDay::findOrCreate( $date );
-		if( healthStoreSteps( $day->mContentId, $timestamp, $steps, $activeMins, $activeKcal ) ) {
-			$result['created']++;
-		} else {
-			$result['skipped']++;
-		}
+		$result[ healthStoreSteps( $day->mContentId, $timestamp, $steps, $activeMins, $activeKcal ) ]++;
 	}
 
 	return $result;

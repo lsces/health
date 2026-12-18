@@ -354,7 +354,12 @@ function healthImportSamsung( array $pFileHash ): array {
 				continue;
 			}
 			$assoc = array_combine( $header, $row );
-			$dateStr = samsungFindField( $assoc, 'start_time' ) ?? samsungFindField( $assoc, 'create_time' );
+			// A per-day summary (no start_time) is dated by its own day. Samsung re-stamps create_time
+			// on rows it rewrites, which would pull old days past the cutoff below.
+			$dayTime = samsungFindField( $assoc, 'day_time' );
+			$dateStr = samsungFindField( $assoc, 'start_time' )
+				?? ( $dayTime !== null && preg_match( '/^\d{4}-\d{2}-\d{2}/', $dayTime ) ? $dayTime : null )
+				?? samsungFindField( $assoc, 'create_time' );
 			$date = $dateStr ? substr( $dateStr, 0, 10 ) : null;
 			if( $date !== null && $date < HEALTH_SAMSUNG_EARLIEST ) {
 				continue; // device-setup placeholder noise, same drop as split_by_year.py
