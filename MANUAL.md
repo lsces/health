@@ -80,6 +80,12 @@ night is 300+ slices); from March 2026 on the watch writes one slice about every
 before the change it is a close figure and after it a coarse upper bound in ten-minute steps. Do not compare
 `OXIDESAT` minutes across that change.
 
+The stored `OXIDESAT` figures are lengths of whole slices, so they are never a true minute count for the
+ten-minute slices (a ten-minute window with one low reading counts as the whole window). The day view's
+"Oxygen (watch)" line and the `OXIDESAT` list page therefore show counts of windows out of those recorded
+("5 of 50 windows"), worked out from the row's own `coverage_mins` and `sample_count`, and whole minutes out
+of those recorded for the one-minute slices. The Data tab still shows the stored values.
+
 **`EXERCISE.xkey_ext` is deliberately the raw, sometimes-wrong clock-span, not Samsung's own
 `duration` field.** Confirmed against real data: ~32% of sessions have a clock-span disagreeing
 with Samsung's own duration by 10+ minutes (sessions left running after forgetting to stop them),

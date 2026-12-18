@@ -81,6 +81,14 @@ if( count( $titles ) === 4 ) {
 	[ $xkeyTitle, $xkeyExtTitle, $dataTitle ] = $titles;
 	$extraTitle = null;
 }
+if( $selectedItem === 'OXIDESAT' ) {
+	// The stored figures are lengths of whole slices (ten-minute windows from March 2026), so the page
+	// shows counts of windows, not minutes - see healthFormatOxidesatBelow().
+	$xkeyTitle    = 'Below 90%';
+	$xkeyExtTitle = 'Below 85%';
+	$extraTitle   = 'Below 80%';
+	require_once __DIR__.'/includes/HealthDaySummary.php';
+}
 $extraDataKeys = [ 'RAISEDHR' => 'mins_130', 'OXIDESAT' => 'mins_80' ];
 $extraDataKey  = $extraDataKeys[$selectedItem] ?? null;
 
@@ -150,6 +158,11 @@ if( $selectedItem !== '' ) {
 				? count( $decoded ).' items' : null;
 			$row['extra'] = ( $extraDataKey !== null && is_array( $decoded ) )
 				? ( $decoded[$extraDataKey] ?? null ) : null;
+			if( $selectedItem === 'OXIDESAT' && is_array( $decoded ) ) {
+				$row['xkey']     = healthFormatOxidesatBelow( $row['xkey'], $decoded );
+				$row['xkey_ext'] = healthFormatOxidesatBelow( $row['xkey_ext'], $decoded );
+				$row['extra']    = healthFormatOxidesatBelow( $row['extra'] ?? 0, $decoded );
+			}
 			// start_date is stored as a UTC epoch int (liberty_xref's 2026-08-31 TIMESTAMP->I8
 			// conversion, see kernel/DATETIME.md) - '@'-prefixed DateTime input is always
 			// treated as UTC regardless of any DateTimeZone passed alongside it, matching what

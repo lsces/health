@@ -102,6 +102,7 @@ $gBitSmarty->assign( 'wtSummary',   healthDaySummaryWT( $contentId ) );
 $gBitSmarty->assign( 'bpCount',     $bp['count'] ?? 0 );
 $gBitSmarty->assign( 'bpLine',      $bpLine );
 $gBitSmarty->assign( 'bpSlots',     $bpSlots );
+$gBitSmarty->assign( 'oxygen',      healthDaySummaryOxygen( $contentId ) );
 $gBitSmarty->assign( 'hrMin',       $pulse['min'] ?? null );
 $gBitSmarty->assign( 'hrMax',       $pulse['max'] ?? null );
 $gBitSmarty->assign( 'hrAvg',       $pulse['avg'] ?? null );

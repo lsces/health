@@ -34,6 +34,18 @@
 								</td>
 							</tr>
 						{/if}
+						{if $oxygen.sessions}
+							<tr>
+								<td>{tr}Oxygen (watch){/tr}</td>
+								<td>{foreach $oxygen.sessions as $line}{$line|escape}{if !$line@last}<br/>{/if}{/foreach}</td>
+							</tr>
+						{/if}
+						{if $oxygen.spots}
+							<tr>
+								<td>{tr}Pulse Oximeter{/tr}</td>
+								<td>{foreach $oxygen.spots as $line}{$line|escape}{if !$line@last} &middot; {/if}{/foreach}</td>
+							</tr>
+						{/if}
 						{if $energyLine}
 							<tr><td>{tr}Energy{/tr}</td><td>{$energyLine|escape}</td></tr>
 						{/if}
@@ -46,7 +58,7 @@
 						{if $stepsLine}
 							<tr><td>{tr}Steps{/tr}</td><td>{$stepsLine|escape}</td></tr>
 						{/if}
-						{if !$wtSummary && !$bpCount && $hrMin === null && $hrAvg === null && !$energyLine && !$sleepLine && !$hrvLine && !$stepsLine && !$dayNotes}
+						{if !$wtSummary && !$bpCount && $hrMin === null && $hrAvg === null && !$energyLine && !$sleepLine && !$hrvLine && !$stepsLine && !$oxygen.sessions && !$oxygen.spots && !$dayNotes}
 							<tr><td colspan="2">{tr}Nothing to summarise for this day yet.{/tr}</td></tr>
 						{/if}
 						{foreach $dayNotes as $note}

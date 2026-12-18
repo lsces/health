@@ -467,3 +467,99 @@ function healthFormatStepsLine( ?array $pSteps, ?float $pActivityScore ): ?strin
 	}
 	return $parts ? implode( ', ', $parts ) : null;
 }
+
+/**
+ * Length in minutes of one OXIDESAT detail slice, worked out from the row's
+ * own `coverage_mins` and `sample_count`: about 1 for sessions up to
+ * February 2026, about 10 (599 s) from March on. Null when the row carries
+ * neither figure.
+ */
+function healthOxidesatSliceMinutes( array $pDetail ): ?float {
+	if( empty( $pDetail['sample_count'] ) || !isset( $pDetail['coverage_mins'] ) ) {
+		return null;
+	}
+	return (float)$pDetail['coverage_mins'] / (int)$pDetail['sample_count'];
+}
+
+/**
+ * One OXIDESAT "below threshold" figure as the data really supports it:
+ * a count of ten-minute windows out of those recorded ("5 of 50 windows"),
+ * or whole minutes out of those recorded for the one-minute slices
+ * ("58 of 310 min"). The stored value is the sum of the lengths of every
+ * slice whose own minimum was under the threshold, so it is a whole number
+ * of slices and never a true minute count for the ten-minute slices.
+ * Rows without the slice figures fall back to the stored number.
+ */
+function healthFormatOxidesatBelow( $pStored, array $pDetail ): string {
+	$slice = healthOxidesatSliceMinutes( $pDetail );
+	if( $slice === null ) {
+		return healthFormatNumber( (float)$pStored );
+	}
+	if( $slice >= 3 ) {
+		return (int)round( (float)$pStored / $slice ).' of '.(int)$pDetail['sample_count'].' windows';
+	}
+	return (int)round( (float)$pStored ).' of '.(int)round( (float)$pDetail['coverage_mins'] ).' min';
+}
+
+/**
+ * Oxygen lines for the Summary tab: one per watch session (OXIDESAT, the
+ * session average, lowest value and when, how much was under 90% and 85%,
+ * how much of the session was recorded) and one per hand-taken reading
+ * (OXI rows that are not the watch's own). Archived rows are left out.
+ * Session times are in the viewing user's timezone; `low_time` is already
+ * stored in local time.
+ *
+ * @return array{sessions:string[],spots:string[]}
+ */
+function healthDaySummaryOxygen( int $pContentId ): array {
+	global $gBitDb, $gBitUser;
+	$tz  = $gBitUser->getUserTimezone();
+	$out = [ 'sessions' => [], 'spots' => [] ];
+
+	$rows = $gBitDb->getAll(
+		"SELECT `start_date`, `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref`
+			WHERE `content_id` = ? AND `item` = 'OXIDESAT' AND `end_date` IS NULL ORDER BY `start_date`",
+		[ $pContentId ]
+	);
+	foreach( $rows as $row ) {
+		$d     = json_decode( (string)$row['data'], true ) ?: [];
+		$start = ( new \DateTime( '@'.$row['start_date'] ) )->setTimezone( $tz );
+		$line  = $start->format( 'H:i' );
+		if( !empty( $d['session_mins'] ) ) {
+			$line .= '-'.( clone $start )->modify( '+'.(int)round( (float)$d['session_mins'] ).' minutes' )->format( 'H:i' );
+		}
+		$line .= ': ';
+		$parts = [];
+		if( isset( $d['spo2_avg'] ) ) {
+			$parts[] = 'average '.healthFormatNumber( (float)$d['spo2_avg'] ).'%';
+		}
+		if( isset( $d['low_value'] ) ) {
+			$parts[] = 'lowest '.healthFormatNumber( (float)$d['low_value'] ).'%'
+				.( !empty( $d['low_time'] ) ? ' at '.substr( $d['low_time'], 11, 5 ) : '' );
+		}
+		$parts[] = ( (float)$row['xkey'] > 0 ? healthFormatOxidesatBelow( $row['xkey'], $d ) : 'none' ).' under 90%';
+		if( (float)$row['xkey_ext'] > 0 ) {
+			$parts[] = healthFormatOxidesatBelow( $row['xkey_ext'], $d ).' under 85%';
+		}
+		if( !empty( $d['session_mins'] ) && isset( $d['coverage_mins'] ) ) {
+			$parts[] = (int)round( 100 * (float)$d['coverage_mins'] / (float)$d['session_mins'] ).'% recorded';
+		}
+		$out['sessions'][] = $line.implode( ', ', $parts );
+	}
+
+	$rows = $gBitDb->getAll(
+		"SELECT `start_date`, `xkey`, `xkey_ext`, `data` FROM `".BIT_DB_PREFIX."liberty_xref`
+			WHERE `content_id` = ? AND `item` = 'OXI' AND `end_date` IS NULL ORDER BY `start_date`",
+		[ $pContentId ]
+	);
+	foreach( $rows as $row ) {
+		$d = json_decode( (string)$row['data'], true ) ?: [];
+		if( ( $d['source'] ?? '' ) === 'watch' ) {
+			continue;
+		}
+		$time = ( new \DateTime( '@'.$row['start_date'] ) )->setTimezone( $tz )->format( 'H:i' );
+		$out['spots'][] = $time.' '.healthFormatNumber( (float)$row['xkey'] ).'%'
+			.( (float)$row['xkey_ext'] > 0 ? ', pulse '.healthFormatNumber( (float)$row['xkey_ext'] ) : '' );
+	}
+	return $out;
+}
