@@ -18,6 +18,8 @@
 			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_steptrack.php">{tr}Import STEPTRACK{/tr}</a></li>
 			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_energy.php">{tr}Import ENERGY{/tr}</a></li>
 			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_sleep.php">{tr}Import SLEEP{/tr}</a></li>
+			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_ecg.php">{tr}Import ECG{/tr}</a></li>
+			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_ecg_pdf.php">{tr}Import ECG PDFs{/tr}</a></li>
 			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_resp.php">{tr}Import RESP{/tr}</a></li>
 			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_stemp.php">{tr}Import STEMP{/tr}</a></li>
 			<li><a href="{$smarty.const.HEALTH_PKG_URL}import/load_hrv.php">{tr}Import HRV{/tr}</a></li>

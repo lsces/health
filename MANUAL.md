@@ -256,10 +256,9 @@ considered "pick the real headline reading" logic — see Known gaps.
 
 - **Day-summary rollup is still a placeholder** — `getDayCellHtml()`'s min/max/avg approach, not
   the considered "lowest-AM-weight-preferring-a-valid-scan" style logic originally intended.
-- **ECG PDF exports (`files/com.samsung.health.ecg/*.data.pdf`) have no handling at all** — no
-  xref item, no importer. Direction settled: a `health` gallery in `fisheye`, reusing its existing
-  gallery tooling rather than bespoke file-handling here — not scoped, no validated real ECG
-  reading yet to build/test against.
+- **ECG recordings are imported, but only from a CSV or by PDF.** The ECG CSV that older Samsung exports carry
+  gives every recording's time, pulse and result; current exports no longer include it, so newer recordings come
+  only from the Samsung Health Monitor app's own PDFs (one at a time, no bulk export). See the ECG section below.
 - **`admin_packages_inc.php`'s installer shortcut mis-handles this package's upgrades** — health
   owns no tables of its own, which trips a kernel-level "quiet auto-upgrade" bug that silently
   bumps the tracked version without actually applying the upgrade's SQL. Not a health bug — see
@@ -268,3 +267,20 @@ considered "pick the real headline reading" logic — see Known gaps.
 - **`list_item.php` could potentially reuse more of liberty's generic xref plumbing** than it
   currently does (icons only, not the templates themselves) — worth a proper look once
   `liberty/MANUAL.md`'s own reference material is complete enough to design against.
+
+## ECG
+
+One `ECG` row per recording on its day (own **ECG** tab in the day view's Data tab), failed recordings included:
+result (Sinus rhythm, Atrial fibrillation, Inconclusive, Poor recording), average pulse, and details (min/max pulse,
+sample count, app version). Result codes 0-4 are mapped in `import/ImportECG.php`; the raw code is kept.
+
+- **History from the CSV:** copy `com.samsung.health.ecg.<date>.csv` into `storage/health/` and run
+  `import/load_ecg.php` (listed on the legacy imports page). Safe to re-run.
+- **PDFs:** copy the app's `HealthMonitor_ECG_*.pdf` files into `storage/health/ecg_in/` and run
+  `import/load_ecg_pdf.php`. The file name is the time the PDF was exported, so it is ignored: the recording time,
+  result and pulse are read from page 1 (needs `pdftotext`, and the fisheye package). Each PDF becomes a fisheye
+  item titled with the recording, in a gallery called "ECG Recordings" restricted to the Registered role, and is
+  matched to the CSV row of the same minute, or makes a row when there is none. A second export of the same
+  recording is skipped. The files in `ecg_in/` are only read, never removed.
+- **Extras tab:** a day with filed PDFs gets an Extras tab listing them, each linking to its item.
+- A new site needs the `ecg` group and `ECG` item registered like the others (Local Scheme page, or a fresh install).

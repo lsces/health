@@ -58,10 +58,6 @@ copy of your own data, this is the honest gap list — not everything the export
 queryable yet.
 
 **Real physiological data not captured yet**
-- **ECG report PDFs** (`files/com.samsung.health.ecg/*.data.pdf`) — Samsung exports these as real
-  PDF files, not CSV/JSON. Planned as a gallery in the
-  [`fisheye`](https://github.com/lsces/fisheye) package rather than bespoke handling here — not
-  started.
 - **Sleep stage detail** (`com.samsung.health.sleep_stage` — light/deep/REM/awake breakdown) —
   only the session-level score, duration, and efficiency are imported, not the stage timeline.
 - **Stress score and its intraday histogram** (`com.samsung.shealth.stress` /
@@ -101,8 +97,6 @@ the above can be added later without needing a fresh export.
 
 ## What's planned
 
-- ECG PDF handling via a `fisheye` gallery (not scoped yet — no validated real ECG reading to
-  build/test against)
 - The real day-summary rollup logic (currently a simple min/max/average placeholder)
 
 See `MANUAL.md` for the full current picture — schema, import architecture, and the build/process

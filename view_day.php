@@ -101,6 +101,11 @@ $gBitSmarty->assign( 'prevDayId',   HealthDay::lookupAdjacent( $dayDate, -1 ) );
 $gBitSmarty->assign( 'nextDayId',   HealthDay::lookupAdjacent( $dayDate, 1 ) );
 $gBitSmarty->assign( 'dayDate',     $dayDate );
 
+// Extras: the day's ECG PDFs, filed as fisheye items. The tab only appears on days that have any.
+$extras = $gContent->getEcgExtras();
+$gBitSmarty->assign( 'extras',      $extras );
+$gBitSmarty->assign( 'extrasTitle', KernelTools::tra( 'Extras' ).' ('.count( $extras ).')' );
+
 $gBitSmarty->assign( 'gContent',    $gContent );
 $gBitSmarty->assign( 'gXrefInfo',   $gContent->mXrefInfo );
 $gBitSmarty->assign( 'wtSummary',   healthDaySummaryWT( $contentId ) );

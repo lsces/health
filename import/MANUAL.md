@@ -67,8 +67,8 @@ the plain `food_<user>_<date>/`/`health_<user>_<date>/` split, or a specific yea
 `storage/health/` directly. The importers only look at loose files in that directory root, so
 don't nest a year subfolder there for data you actually want picked up next run.
 
-`files`/`jsons` blobs are never read by any importer — GPS tracks, ECG waveform PDFs, and other
-raw per-record device telemetry aren't part of what gets imported. No need to copy them anywhere
+`files`/`jsons` blobs are never read by any importer — GPS tracks and other
+raw per-record device telemetry aren't part of what gets imported (ECG PDFs have their own importer, see the package MANUAL's ECG section). No need to copy them anywhere
 near `storage/`.
 
 ## HealthForYou

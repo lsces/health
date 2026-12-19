@@ -366,6 +366,43 @@ class HealthDay extends LibertyContent {
 	}
 
 	/**
+	 * This day's ECG recordings that have their PDF filed as a fisheye item (ImportECGPdf.php): the Extras tab's rows.
+	 * Only items the viewer may see are returned, so the gallery's role protection applies as on any other page.
+	 *
+	 * @return array<int, array{xref_id:int,time:int,result:string,bpm:string,title:string,url:string}>  oldest first
+	 */
+	public function getEcgExtras(): array {
+		$visible = $this->getVisibleXrefSql( 'x' );
+		$rows = $this->mDb->getAll(
+			"SELECT x.`xref_id`, x.`xkey`, x.`xkey_ext`, x.`start_date`, x.`data` FROM `".BIT_DB_PREFIX."liberty_xref` x
+			 WHERE x.`content_id` = ? AND x.`item` = 'ECG' AND ( x.`end_date` IS NULL OR x.`end_date` > ? )
+			 ".$visible['where_sql']."
+			 ORDER BY x.`start_date`, x.`xref_id`",
+			array_merge( [ $this->mContentId, time() ], $visible['bind_vars'] )
+		) ?: [];
+		$extras = [];
+		foreach( $rows as $row ) {
+			$data = json_decode( (string)$row['data'], true );
+			if( empty( $data['content_id'] ) ) {
+				continue;
+			}
+			$item = LibertyContent::getLibertyObject( (int)$data['content_id'] );
+			if( !$item || !$item->isValid() || !$item->hasViewPermission( false ) ) {
+				continue;
+			}
+			$extras[] = [
+				'xref_id' => (int)$row['xref_id'],
+				'time'    => (int)$row['start_date'],
+				'result'  => (string)$row['xkey'],
+				'bpm'     => trim( (string)$row['xkey_ext'] ),
+				'title'   => (string)$item->getTitle(),
+				'url'     => $item->getDisplayUrl(),
+			];
+		}
+		return $extras;
+	}
+
+	/**
 	 * This day's current NOTE rows (single-day notes, the only editable item in this package),
 	 * oldest first. Archived rows (past end_date) and rows the user's role cannot see are left out,
 	 * the same visibility the Data tab applies.

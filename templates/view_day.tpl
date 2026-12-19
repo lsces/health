@@ -92,6 +92,25 @@
 				{/if}
 			{/jstab}
 
+			{if $extras}
+				{jstab title=$extrasTitle}
+					<table class="table table-condensed">
+						<thead>
+							<tr><th>{tr}Time{/tr}</th><th>{tr}ECG{/tr}</th><th>{tr}Average bpm{/tr}</th><th>{tr}PDF{/tr}</th></tr>
+						</thead>
+						<tbody>
+							{foreach $extras as $extra}
+								<tr>
+									<td>{$extra.time|bit_short_datetime}</td>
+									<td>{$extra.result|escape}</td>
+									<td>{$extra.bpm|escape}</td>
+									<td><a href="{$extra.url|escape}">{$extra.title|escape}</a></td>
+								</tr>
+							{/foreach}
+						</tbody>
+					</table>
+				{/jstab}
+			{/if}
 			{jstab title="Data"}
 				{if $gXrefInfo && $gXrefInfo->mGroups}
 					{jstabs}

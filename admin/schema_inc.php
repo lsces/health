@@ -87,6 +87,8 @@ $xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_gu
 // 'notes' group/tab so it is the only group view_day.php offers add/edit on. For an install that
 // already exists the same rows go in through liberty's Local Scheme (a site's own xref_schemes/health.php).
 $xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_guid`,`title`,`sort_order`,`role_id`,`type_href`,`template`) VALUES ('notes','healthday','Notes',10,3,'','')";
+// ECG is a few recordings a day at most, each its own row (failed attempts included): own group/tab, see ImportECG.php.
+$xrefTypes[] = "INSERT INTO `{$X}liberty_xref_group` (`x_group`,`content_type_guid`,`title`,`sort_order`,`role_id`,`type_href`,`template`) VALUES ('ecg','healthday','ECG',11,3,'','')";
 
 // WT — weight (kg) + BMI as xkey/xkey_ext, body composition (body_fat/water/
 // muscle/bones) as detail json. 'key-json-text' folds xkey/xkey_ext and the
@@ -193,5 +195,10 @@ $xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,
 // else is imported and read-only, multiple=-1). multiple=1: any number of notes per day. xkey_ext
 // is a free-format category/heading (optional, up to 250 characters), data the note text. 'note' template: templates/xref/healthday/{edit_note_fields,view_note_item}.tpl.
 $xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('NOTE','healthday','notes','Note',1,15,3,'','note',NULL)";
+
+// ECG - one row per Samsung Health Monitor recording (ImportECG.php), failed ones included. xkey = the result as text
+// (Sinus rhythm, Inconclusive, Poor recording, or "Code n" for a code not yet confirmed), xkey_ext = average bpm (empty when
+// it failed), data = classification code, min/max bpm, symptom codes, sample details and the PDF reference. 'key-json-detail', see EXERCISE.
+$xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('ECG','healthday','ecg','ECG',-1,16,3,'','key-json-detail','[\"Result\",\"Average bpm\",\"Detail\"]')";
 
 $gBitInstaller->registerSchemaDefault( HEALTH_PKG_NAME, array_merge( $xrefTypes, $xrefItems ) );
