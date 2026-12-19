@@ -11,6 +11,8 @@
 
 require_once '../../kernel/includes/setup_inc.php';
 
+use Bitweaver\KernelTools;
+
 global $gBitSystem, $gBitSmarty;
 
 $gBitSystem->verifyPackage( 'health' );
@@ -30,7 +32,7 @@ if( !$csvFile ) {
 $gBitSmarty->assign( 'csvFile', $csvFile ?? '(none found)' );
 $gBitSmarty->assign( 'created', $result['created'] );
 $gBitSmarty->assign( 'skipped', $result['skipped'] );
-$gBitSmarty->assign( 'unscored', $result['failed'] ?? 0 );
+$gBitSmarty->assign( 'summaryNote', sprintf( KernelTools::tra( '%d of the recordings were poor recordings, kept' ), $result['failed'] ?? 0 ) );
 $gBitSmarty->assign( 'errors',  $result['errors'] );
 
 $gBitSystem->display( 'bitpackage:health/import_results.tpl', 'Import ECG' );

@@ -11,6 +11,8 @@
 
 require_once '../../kernel/includes/setup_inc.php';
 
+use Bitweaver\KernelTools;
+
 global $gBitSystem, $gBitSmarty, $gBitUser;
 
 $gBitSystem->verifyPackage( 'health' );
@@ -23,6 +25,8 @@ $result = healthImportECGPdf( $gBitUser->getUserTimezone() );
 $gBitSmarty->assign( 'csvFile', HEALTH_IMPORT_PATH.'ecg_in/*.pdf' );
 $gBitSmarty->assign( 'created', $result['filed'] + $result['created'] );
 $gBitSmarty->assign( 'skipped', $result['duplicate'] );
-$gBitSmarty->assign( 'errors',  array_merge( $result['messages'], $result['errors'] ) );
+$gBitSmarty->assign( 'summaryNote', sprintf( KernelTools::tra( '%d attached to an existing recording, %d made new (no earlier row)' ), $result['filed'], $result['created'] ) );
+$gBitSmarty->assign( 'notes',   $result['messages'] );
+$gBitSmarty->assign( 'errors',  $result['errors'] );
 
 $gBitSystem->display( 'bitpackage:health/import_results.tpl', 'Import ECG PDFs' );
