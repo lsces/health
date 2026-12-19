@@ -128,7 +128,11 @@ function healthEcgFilePdf( string $pPdfFile, int $pGalleryId, \DateTimeZone $pTz
 			WHERE `content_id` = ? AND `item` = 'ECG' AND `start_date` >= ? AND `start_date` < ? ORDER BY `start_date`",
 		[ $day->mContentId, $info['ts'], $info['ts'] + 60 ]
 	) ?: [];
-	$free = array_values( array_filter( $rows, fn( $r ) => !str_contains( (string)$r['data'], '"content_id"' ) ) );
+	// a row is filed only while its item still exists: a deleted item leaves its row free to take the PDF again
+	$gone = fn( $r ) => !preg_match( '/"content_id":(\d+)/', (string)$r['data'], $cm )
+		|| !$gBitDb->getOne( "SELECT `content_id` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` = ?", [ (int)$cm[1] ] );
+	$free  = array_values( array_filter( $rows, $gone ) );
+	$filed = array_values( array_filter( $rows, fn( $r ) => !$gone( $r ) ) );
 	$row  = null;
 	foreach( $free as $r ) {
 		if( $r['xkey'] === $info['result'] ) {
@@ -139,7 +143,7 @@ function healthEcgFilePdf( string $pPdfFile, int $pGalleryId, \DateTimeZone $pTz
 	// no unfilled row of that result: if a filed one has it, this is the same recording again (a re-run, or a second
 	// export of it, whose bytes differ); another result in the same minute is a recording of its own
 	if( !$row ) {
-		foreach( $rows as $r ) {
+		foreach( $filed as $r ) {
 			if( $r['xkey'] === $info['result'] || str_contains( (string)$r['data'], '"sha1":"'.$sha1.'"' ) ) {
 				return [ 'outcome' => 'duplicate', 'message' => "$name: $stamp {$info['result']} is already filed" ];
 			}

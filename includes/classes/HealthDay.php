@@ -367,9 +367,10 @@ class HealthDay extends LibertyContent {
 
 	/**
 	 * This day's ECG recordings that have their PDF filed as a fisheye item (ImportECGPdf.php): the Extras tab's rows.
-	 * Only items the viewer may see are returned, so the gallery's role protection applies as on any other page.
+	 * Only items the viewer may see are returned, so the gallery's role protection applies as on any other page;
+	 * a recording whose item has been deleted comes back with 'missing' set so the tab can say so.
 	 *
-	 * @return array<int, array{xref_id:int,time:int,result:string,bpm:string,title:string,url:string}>  oldest first
+	 * @return array<int, array{xref_id:int,time:int,result:string,bpm:string,title:string,url:string,missing:bool}>  oldest first
 	 */
 	public function getEcgExtras(): array {
 		$visible = $this->getVisibleXrefSql( 'x' );
@@ -386,18 +387,29 @@ class HealthDay extends LibertyContent {
 			if( empty( $data['content_id'] ) ) {
 				continue;
 			}
-			$item = LibertyContent::getLibertyObject( (int)$data['content_id'] );
-			if( !$item || !$item->isValid() || !$item->hasViewPermission( false ) ) {
-				continue;
-			}
-			$extras[] = [
+			$extra = [
 				'xref_id' => (int)$row['xref_id'],
 				'time'    => (int)$row['start_date'],
 				'result'  => (string)$row['xkey'],
 				'bpm'     => trim( (string)$row['xkey_ext'] ),
-				'title'   => (string)$item->getTitle(),
-				'url'     => $item->getDisplayUrl(),
+				'title'   => '',
+				'url'     => '',
+				'missing' => false,
 			];
+			// An item that no longer exists is listed as unavailable; one that exists but this viewer may not see is left out,
+			// so the page never tells the two apart for a hidden item.
+			if( !$this->mDb->getOne( "SELECT `content_id` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` = ?", [ (int)$data['content_id'] ] ) ) {
+				$extra['missing'] = true;
+				$extras[] = $extra;
+				continue;
+			}
+			$item = LibertyContent::getLibertyObject( (int)$data['content_id'] );
+			if( !$item || !$item->isValid() || !$item->hasViewPermission( false ) ) {
+				continue;
+			}
+			$extra['title'] = (string)$item->getTitle();
+			$extra['url']   = $item->getDisplayUrl();
+			$extras[] = $extra;
 		}
 		return $extras;
 	}

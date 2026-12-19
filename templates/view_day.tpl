@@ -104,7 +104,7 @@
 									<td>{$extra.time|bit_short_datetime}</td>
 									<td>{$extra.result|escape}</td>
 									<td>{$extra.bpm|escape}</td>
-									<td><a href="{$extra.url|escape}">{$extra.title|escape}</a></td>
+									<td>{if $extra.missing}<em>{tr}PDF unavailable{/tr}</em>{else}<a href="{$extra.url|escape}">{$extra.title|escape}</a>{/if}</td>
 								</tr>
 							{/foreach}
 						</tbody>
