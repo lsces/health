@@ -48,6 +48,8 @@
 
 require_once __DIR__.'/ImportPulse.php'; // healthParseSamsungCsv(), healthFindLatestSamsungCsv()
 
+require_once __DIR__.'/ImportTrack.php'; // healthStoreTrack()
+
 use Bitweaver\Health\HealthDay;
 use Bitweaver\Liberty\LibertyContent;
 
@@ -101,14 +103,15 @@ function healthStoreExercise( int $pContentId, int $pTimestamp, string $pType, f
  * Run the full exercise import.
  *
  * @param  string $pCsvFile
- * @return array{created:int,skipped:int,gps_traces:int,walks_no_gps:int,errors:string[]}
+ * @return array{created:int,skipped:int,gps_traces:int,walks_no_gps:int,tracks:int,errors:string[]}
+ *         `tracks` = TRACK rows made on this run (ImportTrack.php), for new and for older sessions whose GPS file is now present.
  *         `gps_traces` / `walks_no_gps` count only newly created Walk sessions, by whether the
  *         export row carried a location_data file - a walk without one means the phone's
  *         Samsung Health location permission is off (the watch still shows a trace, the
  *         export gets none), so it is also written to the PHP error log.
  */
 function healthImportExercise( string $pCsvFile ): array {
-	$result = [ 'created' => 0, 'skipped' => 0, 'gps_traces' => 0, 'walks_no_gps' => 0, 'errors' => [] ];
+	$result = [ 'created' => 0, 'skipped' => 0, 'gps_traces' => 0, 'walks_no_gps' => 0, 'tracks' => 0, 'errors' => [] ];
 
 	if( !is_readable( $pCsvFile ) ) {
 		$result['errors'][] = "Can't read $pCsvFile";
@@ -189,6 +192,13 @@ function healthImportExercise( string $pCsvFile ): array {
 			}
 		} else {
 			$result['skipped']++;
+		}
+		// The GPS file was copied into the tracking folder before this ran. A TRACK row is made for a new session
+		// and for an old one that has none yet (a re-import), only when the file is there.
+		$sessionId = trim( $row[$P.'datauuid'] ?? '' );
+		if( $sessionId !== '' && function_exists( 'samsungTrackingPath' )
+			&& healthStoreTrack( $day->mContentId, $start->getTimestamp(), $sessionId, samsungTrackingPath() ) === 'created' ) {
+			$result['tracks']++;
 		}
 	}
 

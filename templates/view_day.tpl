@@ -92,23 +92,43 @@
 				{/if}
 			{/jstab}
 
-			{if $extras}
+			{if $extras || $trackExtras}
 				{jstab title=$extrasTitle}
-					<table class="table table-condensed">
-						<thead>
-							<tr><th>{tr}Time{/tr}</th><th>{tr}ECG{/tr}</th><th>{tr}Average bpm{/tr}</th><th>{tr}PDF{/tr}</th></tr>
-						</thead>
-						<tbody>
-							{foreach $extras as $extra}
-								<tr>
-									<td>{$extra.time|bit_short_datetime}</td>
-									<td>{$extra.result|escape}</td>
-									<td>{$extra.bpm|escape}</td>
-									<td>{if $extra.missing}<em>{tr}PDF unavailable{/tr}</em>{else}<a href="{$extra.url|escape}">{$extra.title|escape}</a>{/if}</td>
-								</tr>
-							{/foreach}
-						</tbody>
-					</table>
+					{if $extras}
+						<h3>{tr}ECG{/tr}</h3>
+						<table class="table table-condensed">
+							<thead>
+								<tr><th>{tr}Time{/tr}</th><th>{tr}ECG{/tr}</th><th>{tr}Average bpm{/tr}</th><th>{tr}PDF{/tr}</th></tr>
+							</thead>
+							<tbody>
+								{foreach $extras as $extra}
+									<tr>
+										<td>{$extra.time|bit_short_datetime}</td>
+										<td>{$extra.result|escape}</td>
+										<td>{$extra.bpm|escape}</td>
+										<td>{if $extra.missing}<em>{tr}PDF unavailable{/tr}</em>{else}<a href="{$extra.url|escape}">{$extra.title|escape}</a>{/if}</td>
+									</tr>
+								{/foreach}
+							</tbody>
+						</table>
+					{/if}
+					{if $trackExtras}
+						<h3>{tr}GPS tracks{/tr}</h3>
+						<table class="table table-condensed">
+							<thead>
+								<tr><th>{tr}Start{/tr}</th><th>{tr}Summary{/tr}</th><th>{tr}Map{/tr}</th></tr>
+							</thead>
+							<tbody>
+								{foreach $trackExtras as $track}
+									<tr>
+										<td>{$track.time|bit_short_datetime}</td>
+										<td>{tr}Distance{/tr}: {($track.distance_m/1000)|string_format:"%.2f"} km{if $track.duration_min}, {tr}Duration{/tr}: {$track.duration_min|escape} {tr}mins{/tr}{/if}{if $track.points}, {tr}Points{/tr}: {$track.points|escape} {tr}of{/tr} {$track.of|escape}{/if}</td>
+										<td>{if $gBitSystem->isPackageActive( 'mapper' )}<a href="{$smarty.const.MAPPER_PKG_URL}display_track.php?xref_id={$track.xref_id}">{tr}Map{/tr}</a>{/if}</td>
+									</tr>
+								{/foreach}
+							</tbody>
+						</table>
+					{/if}
 				{/jstab}
 			{/if}
 			{jstab title="Data"}

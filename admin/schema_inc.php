@@ -191,6 +191,11 @@ $xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,
 // ImportOxiDesat.php for the full reduction design.
 $xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('OXIDESAT','healthday','general','SpO2 Desaturation',-1,14,3,'','key-json-text','[\"mins_below_90\",\"mins_below_85\",\"mins_80\",\"low_value\",\"low_time\",\"sample_count\",\"coverage_mins\",\"session_mins\",\"spo2_avg\",\"spo2_min\",\"spo2_max\"]')";
 
+// TRACK - the GPS track of an exercise session, one row per session (ImportTrack.php), same day and start_date as its EXERCISE row.
+// xkey = the session id without hyphens, xkey_ext = a small json summary incl. distance_m, data = a GeoJSON Feature thinned to every 5th point (never shown in the Data tab:
+// own 'track' template, xref/healthday/view_track_item.tpl). In the 'exercise' group, beside the session it belongs to.
+$xrefItems[] = "INSERT INTO `{$X}liberty_xref_item` (`item`,`content_type_guid`,`x_group`,`cross_ref_title`,`multiple`,`sort_order`,`role_id`,`cross_ref_href`,`template`,`data`) VALUES ('TRACK','healthday','exercise','GPS Track',-1,17,3,'','track',NULL)";
+
 // NOTE — a single-day note typed in by hand (the one editable item in this package; everything
 // else is imported and read-only, multiple=-1). multiple=1: any number of notes per day. xkey_ext
 // is a free-format category/heading (optional, up to 250 characters), data the note text. 'note' template: templates/xref/healthday/{edit_note_fields,view_note_item}.tpl.

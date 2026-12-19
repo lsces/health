@@ -415,6 +415,35 @@ class HealthDay extends LibertyContent {
 	}
 
 	/**
+	 * This day's GPS tracks for the Extras tab, from the headline columns only (the GeoJSON in `data` is never read).
+	 *
+	 * @return array<int, array{xref_id:int,time:int,distance_m:int,duration_min:string,points:string,of:string}>  oldest first
+	 */
+	public function getTrackExtras(): array {
+		$visible = $this->getVisibleXrefSql( 'x' );
+		$rows = $this->mDb->getAll(
+			"SELECT x.`xref_id`, x.`xkey`, x.`xkey_ext`, x.`start_date` FROM `".BIT_DB_PREFIX."liberty_xref` x
+			 WHERE x.`content_id` = ? AND x.`item` = 'TRACK' AND ( x.`end_date` IS NULL OR x.`end_date` > ? )
+			 ".$visible['where_sql']."
+			 ORDER BY x.`start_date`, x.`xref_id`",
+			array_merge( [ $this->mContentId, time() ], $visible['bind_vars'] )
+		) ?: [];
+		$tracks = [];
+		foreach( $rows as $row ) {
+			$info = json_decode( (string)$row['xkey_ext'], true ) ?: [];
+			$tracks[] = [
+				'xref_id'      => (int)$row['xref_id'],
+				'time'         => (int)$row['start_date'],
+				'distance_m'   => (int)( $info['distance_m'] ?? 0 ),
+				'duration_min' => (string)( $info['duration_min'] ?? '' ),
+				'points'       => (string)( $info['points'] ?? '' ),
+				'of'           => (string)( $info['of'] ?? '' ),
+			];
+		}
+		return $tracks;
+	}
+
+	/**
 	 * This day's current NOTE rows (single-day notes, the only editable item in this package),
 	 * oldest first. Archived rows (past end_date) and rows the user's role cannot see are left out,
 	 * the same visibility the Data tab applies.
