@@ -128,6 +128,24 @@ function healthTrackBuild( array $pPoints, string $pSession, int $pStep = HEALTH
 }
 
 /**
+ * The track of a TRACK row at full resolution, built from its raw location file (every point, not every
+ * HEALTH_TRACK_STEP-th), for the map page's "full detail" view. Same Feature shape as the stored one.
+ *
+ * @param  string $pXkey  the row's `xkey`: the session id without hyphens
+ * @return array|null     null when the raw file is not in the tracking folder or has fewer than two usable points
+ */
+function healthTrackRawFeature( string $pXkey ): ?array {
+	require_once __DIR__.'/ImportSamsung.php'; // samsungTrackingPath()
+	if( !preg_match( '/^[0-9a-f]{32}$/i', $pXkey ) ) {
+		return null;
+	}
+	$session = preg_replace( '/^(.{8})(.{4})(.{4})(.{4})(.{12})$/', '$1-$2-$3-$4-$5', $pXkey );
+	$files   = healthTrackFiles( samsungTrackingPath(), $session );
+	$built   = $files ? healthTrackBuild( healthTrackReadPoints( $files[0] ), $session, 1 ) : null;
+	return $built ? $built['feature'] : null;
+}
+
+/**
  * Store the TRACK row of one session, from its files in the tracking folder.
  *
  * @param  int    $pDayContentId  the EXERCISE row's day
