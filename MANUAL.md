@@ -63,6 +63,7 @@ where noted. "Source" is which import pipeline populates it.
 | `STEPTRACK` | Samsung (`step_daily_trend`) | `general` | `key-json-detail` | one row/day; xkey=total steps, xkey_ext=peak-10-min, data=day track json |
 | `RAISEDHR` | derived, from `HEALTH_HR_RAW` (below) | `general` | `key-json-text` | one row/day; xkey/xkey_ext=mins≥90/100bpm, data=json split by exercise/background source + hr_min/hr_max |
 | `EXERCISE` | Samsung (`exercise`) | `exercise` | `key-json-detail` | one row per session; xkey=`healthExerciseTypeLabel()` text (Walk/Physio/Untagged — resolved at *import* time, the generic view template has no per-item value-lookup hook); xkey_ext=clock-span duration in minutes (`end_time-start_time`, deliberately not Samsung's own smoothed duration — see below); data=json `{type_code,duration_min,source_type,calorie,distance,mean_heart_rate,max_heart_rate,min_heart_rate,count,title}` |
+| `TRACK` | derived, from the exercise location files (`import/ImportTrack.php`) | `exercise` | `track` | one row per exercise session that has a location file, on the session's day with the session's `start_date`; xkey=Samsung's session id without hyphens, xkey_ext=json `{distance_m,duration_min,points,of}`, data=GeoJSON Feature (LineString, every 5th point) |
 | `OXIDESAT` | derived, from `tracker.oxygen_saturation`'s own `binning` detail (same rows OXI reads) | `general` | `key-json-text` | one row per sleep *session* (own start_date, like SLEEP/EXERCISE); xkey/xkey_ext=mins spent below 90%/85% SpO2, data=json `{mins_80,low_value,low_time,sample_count,coverage_mins,session_mins,spo2_avg,spo2_min,spo2_max}` |
 
 **`OXI` rows from the watch are tracking *sessions*, and carry Samsung's `tag_id` as-is (Samsung does not
@@ -175,8 +176,7 @@ per type:
    `exercise`'s CSV should plug in at this same point, not register in the simple table.
 
    GPS traces from exercise sessions are also copied to `<year>/` in the Tracking folder (Administration > Health, a folder inside the site's storage),
-   part of this same pass, for `mapper`'s own future use  — health's side of that
-   is complete, display is mapper's job.
+   part of this same pass, and a `TRACK` row is made for each (see GPS tracks).
 
    **Fast bypass**: since Samsung's export is a full history dump every time, the per-year
    exact-line dedup (`samsungArchiveCsvRows()`, reads the whole existing `history/<year>/<type>.csv`
@@ -284,3 +284,17 @@ sample count, app version). Result codes 0-4 are mapped in `import/ImportECG.php
   recording is skipped. The files in `ecg_in/` are only read, never removed.
 - **Extras tab:** a day with filed PDFs gets an Extras tab listing them, each linking to its item.
 - A new site needs the `ecg` group and `ECG` item registered like the others (Local Scheme page, or a fresh install).
+
+## GPS tracks
+
+One `TRACK` row per exercise session that has a location file, in the Exercise group of the day. The row holds the track as a
+GeoJSON line thinned to every 5th point (about 13 KB), plus distance and duration; the full-resolution file stays in the Tracking
+folder and is found by the session id in the row's `xkey`. Tracks are data in the row, protected by the row's role like any other.
+
+- **New sessions:** the Samsung import makes the row as it copies the location files. Nothing else to do.
+- **History:** run `import/load_track.php` (legacy imports page). It matches each file to the exercise row it falls inside, uses the longest
+  file when two fall in one session, and skips rows that exist, so it is safe to re-run.
+- **Extras tab:** a day with tracks lists them (start, distance, duration, points) with a Map link to `mapper/display_track.php`, which draws
+  the line on the GB OpenStreetMap layer (setting `mapper_track_tiles` to change it). "Full detail" there (`&raw=1`) draws every point of the raw file.
+  A pause is a gap of a minute or more between points and is drawn dashed. Walks without a location file (permission off on the phone) have no row.
+- A new site needs the `TRACK` item registered like the others (Local Scheme page, or a fresh install).

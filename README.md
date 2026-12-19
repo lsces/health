@@ -73,9 +73,9 @@ queryable yet.
 - **Exercise sub-detail**: heart-rate zones, recovery heart rate, and per-session max heart rate
   (`com.samsung.shealth.exercise.hr_zone`, `.recovery_heart_rate`, `.max_heart_rate`) — the
   session itself is imported with its own average/min/max heart rate, but not this finer detail.
-- **GPS traces from exercise sessions** — copied out to a shared location store for the
-  [`mapper`](https://github.com/lsces/mapper) package rather than imported here, but nothing
-  currently displays them yet.
+- **GPS traces from exercise sessions** — copied to the Tracking folder and imported as a thinned
+  GeoJSON `TRACK` row per session; the day's Extras tab links each to a map view in the
+  [`mapper`](https://github.com/lsces/mapper) package (full-resolution view from the raw file).
 
 **Deliberately out of scope**
 - Device/app configuration, notification/insight noise, badges, and goal-setting data (step
