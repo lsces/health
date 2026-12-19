@@ -8,7 +8,7 @@
 			<strong>{$ecgTotal.all}</strong> {tr}recordings{/tr}:
 			<strong>{$ecgTotal.filed}</strong> {tr}with their PDF filed{/tr},
 			<strong>{$ecgTotal.missing}</strong> {tr}still to fetch from the app{/tr}
-			({$ecgTotal.poor_missing} {tr}of them poor recordings{/tr}){if $ecgTotal.af}, <strong>{$ecgTotal.af}</strong> {tr}atrial fibrillation{/tr}{/if}{if $ecgTotal.lost},
+			({$ecgTotal.poor_missing} {tr}of them poor recordings{/tr}); {tr}by result{/tr}: <strong>{$ecgTotal.sr}</strong> {tr}sinus rhythm{/tr}, <strong>{$ecgTotal.af}</strong> {tr}atrial fibrillation{/tr}, <strong>{$ecgTotal.inc}</strong> {tr}inconclusive{/tr}, <strong>{$ecgTotal.poor}</strong> {tr}poor{/tr}{if $ecgTotal.lost},
 			<strong>{$ecgTotal.lost}</strong> {tr}whose PDF item has been deleted{/tr}{/if}.
 		</p>
 		<p>
@@ -24,8 +24,10 @@
 					<th class="text-right">{tr}Recordings{/tr}</th>
 					<th class="text-right">{tr}PDF filed{/tr}</th>
 					<th class="text-right">{tr}To fetch{/tr}</th>
-					<th class="text-right">{tr}Poor{/tr}</th>
+					<th class="text-right">{tr}SR{/tr}</th>
 					<th class="text-right">{tr}AF{/tr}</th>
+					<th class="text-right">{tr}Inconclusive{/tr}</th>
+					<th class="text-right">{tr}Poor{/tr}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -37,8 +39,10 @@
 						<td class="text-right">{if $m.all}{$m.all}{else}<em>{tr}none loaded{/tr}</em>{/if}</td>
 						<td class="text-right">{if $m.all}{$m.filed}{/if}</td>
 						<td class="text-right">{if $m.missing}<strong>{$m.missing}</strong>{elseif $m.all}&#10003;{/if}</td>
-						<td class="text-right">{if $m.poor}{$m.poor}{/if}</td>
+						<td class="text-right">{if $m.sr}<strong>{$m.sr}</strong>{/if}</td>
 						<td class="text-right">{if $m.af}<strong>{$m.af}</strong>{/if}</td>
+						<td class="text-right">{if $m.inc}{$m.inc}{/if}</td>
+						<td class="text-right">{if $m.poor}{$m.poor}{/if}</td>
 					</tr>
 				{/foreach}
 			</tbody>

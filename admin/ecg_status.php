@@ -43,13 +43,13 @@ foreach( array_chunk( array_unique( $linked ), 200 ) as $chunk ) {
 
 $months = [];
 $missing = [];
-$total = [ 'all' => 0, 'af' => 0, 'filed' => 0, 'missing' => 0, 'poor' => 0, 'poor_missing' => 0, 'lost' => 0 ];
+$total = [ 'all' => 0, 'af' => 0, 'sr' => 0, 'inc' => 0, 'filed' => 0, 'missing' => 0, 'poor' => 0, 'poor_missing' => 0, 'lost' => 0 ];
 $month = trim( (string)( $_REQUEST['month'] ?? '' ) );
 $month = preg_match( '/^\d{4}-\d{2}$/', $month ) ? $month : '';
 foreach( $rows as $i => $row ) {
 	$local = ( new \DateTime( '@'.(int)$row['start_date'] ) )->setTimezone( $tz );
 	$key   = $local->format( 'Y-m' );
-	$months[$key] ??= [ 'month' => $key, 'all' => 0, 'filed' => 0, 'missing' => 0, 'poor' => 0, 'af' => 0, 'lost' => 0 ];
+	$months[$key] ??= [ 'month' => $key, 'all' => 0, 'filed' => 0, 'missing' => 0, 'poor' => 0, 'af' => 0, 'sr' => 0, 'inc' => 0, 'lost' => 0 ];
 	$isPoor = str_starts_with( (string)$row['xkey'], 'Poor' );
 	$hasPdf = isset( $linked[$i] ) && isset( $existing[ $linked[$i] ] );
 
@@ -58,6 +58,14 @@ foreach( $rows as $i => $row ) {
 	if( str_starts_with( (string)$row['xkey'], 'Atrial' ) ) {
 		$months[$key]['af']++;
 		$total['af']++;
+	}
+	if( str_starts_with( (string)$row['xkey'], 'Sinus' ) ) {
+		$months[$key]['sr']++;
+		$total['sr']++;
+	}
+	if( str_starts_with( (string)$row['xkey'], 'Inconclusive' ) ) {
+		$months[$key]['inc']++;
+		$total['inc']++;
 	}
 	if( $isPoor ) {
 		$months[$key]['poor']++;
@@ -96,7 +104,7 @@ if( $months ) {
 	$end    = new \DateTime( end( $keys ).'-01' );
 	while( $cursor <= $end ) {
 		$k = $cursor->format( 'Y-m' );
-		$list[] = $months[$k] ?? [ 'month' => $k, 'all' => 0, 'filed' => 0, 'missing' => 0, 'poor' => 0, 'af' => 0, 'lost' => 0 ];
+		$list[] = $months[$k] ?? [ 'month' => $k, 'all' => 0, 'filed' => 0, 'missing' => 0, 'poor' => 0, 'af' => 0, 'sr' => 0, 'inc' => 0, 'lost' => 0 ];
 		$cursor->modify( '+1 month' );
 	}
 }
