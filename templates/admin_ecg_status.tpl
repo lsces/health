@@ -8,7 +8,7 @@
 			<strong>{$ecgTotal.all}</strong> {tr}recordings{/tr}:
 			<strong>{$ecgTotal.filed}</strong> {tr}with their PDF filed{/tr},
 			<strong>{$ecgTotal.missing}</strong> {tr}still to fetch from the app{/tr}
-			({$ecgTotal.poor_missing} {tr}of them poor recordings{/tr}){if $ecgTotal.lost},
+			({$ecgTotal.poor_missing} {tr}of them poor recordings{/tr}){if $ecgTotal.af}, <strong>{$ecgTotal.af}</strong> {tr}atrial fibrillation{/tr}{/if}{if $ecgTotal.lost},
 			<strong>{$ecgTotal.lost}</strong> {tr}whose PDF item has been deleted{/tr}{/if}.
 		</p>
 		<p>
@@ -25,6 +25,7 @@
 					<th class="text-right">{tr}PDF filed{/tr}</th>
 					<th class="text-right">{tr}To fetch{/tr}</th>
 					<th class="text-right">{tr}Poor{/tr}</th>
+					<th class="text-right">{tr}AF{/tr}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -37,6 +38,7 @@
 						<td class="text-right">{if $m.all}{$m.filed}{/if}</td>
 						<td class="text-right">{if $m.missing}<strong>{$m.missing}</strong>{elseif $m.all}&#10003;{/if}</td>
 						<td class="text-right">{if $m.poor}{$m.poor}{/if}</td>
+						<td class="text-right">{if $m.af}<strong>{$m.af}</strong>{/if}</td>
 					</tr>
 				{/foreach}
 			</tbody>
