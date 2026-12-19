@@ -96,6 +96,11 @@ $gBitSmarty->assign( 'dayNotes',      $gContent->getNotes() );
 $gBitSmarty->assign( 'canEditNotes',  $gContent->hasUpdatePermission() );
 $gBitSmarty->assign( 'notesGroupKey', 'notes' );
 
+$dayDate = $gContent->getTitle();
+$gBitSmarty->assign( 'prevDayId',   HealthDay::lookupAdjacent( $dayDate, -1 ) );
+$gBitSmarty->assign( 'nextDayId',   HealthDay::lookupAdjacent( $dayDate, 1 ) );
+$gBitSmarty->assign( 'dayDate',     $dayDate );
+
 $gBitSmarty->assign( 'gContent',    $gContent );
 $gBitSmarty->assign( 'gXrefInfo',   $gContent->mXrefInfo );
 $gBitSmarty->assign( 'wtSummary',   healthDaySummaryWT( $contentId ) );

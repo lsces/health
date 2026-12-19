@@ -4,6 +4,17 @@
 		<h1>{tr}Day{/tr}: {$gContent->getTitle()|escape}</h1>
 	</div>
 	<div class="body">
+		<div class="bitnav bitnav-3col hidden-print">
+			<ul class="pagination">
+				{if $prevDayId}<li><a href="{$smarty.const.HEALTH_PKG_URL}view_day.php?content_id={$prevDayId}" title="{tr}Previous day{/tr}"><span class="bitnav-arrow">&laquo;</span> {tr}Previous{/tr}</a></li>{/if}
+			</ul>
+			<ul class="pagination">
+				<li><a href="{$smarty.const.CALENDAR_PKG_URL}package_page.php?pkg=health&amp;reset=1&amp;todate={$dayDate|escape}">{tr}Calendar{/tr}</a></li>
+			</ul>
+			<ul class="pagination">
+				{if $nextDayId}<li><a href="{$smarty.const.HEALTH_PKG_URL}view_day.php?content_id={$nextDayId}" title="{tr}Next day{/tr}">{tr}Next{/tr} <span class="bitnav-arrow">&raquo;</span></a></li>{/if}
+			</ul>
+		</div>
 		{jstabs}
 			{jstab title="Summary"}
 				<table class="table table-condensed">

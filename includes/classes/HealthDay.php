@@ -84,6 +84,27 @@ class HealthDay extends LibertyContent {
 	}
 
 	/**
+	 * Find the nearest existing Day before or after a date. Days only exist for dates
+	 * that have imported data, so this skips gaps rather than offering an empty date.
+	 *
+	 * @param  string $pDate  ISO date, 'YYYY-MM-DD'.
+	 * @param  int    $pStep  -1 for the previous Day, 1 for the next.
+	 * @return int|null       content_id, or null when there is no Day in that direction.
+	 */
+	public static function lookupAdjacent( string $pDate, int $pStep ): ?int {
+		global $gBitDb;
+		$op    = $pStep < 0 ? '<' : '>';
+		$order = $pStep < 0 ? 'DESC' : 'ASC';
+		$contentId = $gBitDb->getOne(
+			"SELECT `content_id` FROM `".BIT_DB_PREFIX."liberty_content`
+				WHERE `content_type_guid` = '".HEALTHDAY_CONTENT_TYPE_GUID."' AND `title` $op ?
+				ORDER BY `title` $order",
+			[ $pDate ]
+		);
+		return $contentId ? (int)$contentId : null;
+	}
+
+	/**
 	 * Find the Day for a given date, creating it if it doesn't exist yet — the
 	 * normal entry point for importers attaching a WT/PULSE/OXI/BP/TEMP xref row
 	 * to "whatever day this reading falls on."
